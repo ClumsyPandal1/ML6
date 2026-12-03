@@ -34,7 +34,7 @@
 #define G6_TEXT_IDX_EMPTY_DESC  3u   /* "Copy .g6mod or .g6patch files to /data/gta6_mods" */
 #define G6_TEXT_IDX_ROW_LBL0    4u   /* 4..31  (28 row labels) */
 #define G6_TEXT_IDX_ROW_DESC0   32u  /* 32..59 (28 row descriptions) */
-#define G6_TEXT_IDX_CTRL_GROUP  60u  /* "MOD CONTROLS & PATCHES" (61..63 spare) */
+#define G6_TEXT_IDX_CTRL_GROUP  60u  /* "MOD OPTIONS" (also == G6_SETTINGS_PAGE_OPTIONS; 61..63 public) */
 
 #define G6_UI_MAX_ROWS          28u  /* 16 plugin slots + 12 G6SB controls */
 #define G6_UI_ROW_SIZE          0x90u
@@ -91,10 +91,12 @@ typedef struct {
 typedef struct {
     char title[16];          /* "MOD LOADER" */
     char tab_title[16];      /* "MODS" */
-    char ctrl_title[28];     /* "MOD CONTROLS & PATCHES" */
+    char ctrl_title[28];     /* "MOD OPTIONS" */
     char soundset[24];       /* "FRONTEND_MENU_SOUNDS" */
     char empty_lbl[24];      /* "No mods loaded" */
     char empty_desc[80];     /* "Copy .g6mod or .g6patch files to /data/gta6_mods" */
+    char no_opt_lbl[24];     /* "No active mod options" */
+    char no_opt_desc[64];    /* "Enable a mod in MODS to see its sliders & toggles here" */
     char panic_msg[40];      /* "All mods turned OFF (Panic Reset)" */
     char st_active[12];      /* "Active" */
     char st_off[12];         /* "Disabled" */
@@ -232,6 +234,8 @@ _Static_assert(__builtin_offsetof(g6_settings_ui_t, bridge) == 0u,
                "g6_settings_bridge_t must sit at G6_SETTINGS_UI_RVA + 0");
 _Static_assert(G6_SETTINGS_PAGE_MODS == G6_TEXT_HASH_BASE + G6_TEXT_IDX_TAB,
                "MODS page hash must match TextDb::Find tab title slot");
+_Static_assert(G6_SETTINGS_PAGE_OPTIONS == G6_TEXT_HASH_BASE + G6_TEXT_IDX_CTRL_GROUP,
+               "MOD OPTIONS page hash must match TextDb::Find ctrl group slot");
 _Static_assert(sizeof(g6_slot_meta_t) == 192u, "g6_slot_meta_t size mismatch");
 _Static_assert(sizeof(g6_text_entry_t) == 16u, "g6_text_entry_t size mismatch");
 _Static_assert(__builtin_offsetof(g6_settings_ui_t, text_entries) == 0xAF0u,

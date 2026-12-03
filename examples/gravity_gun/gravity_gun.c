@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT
- * gravity_gun.g6mod — GTA V / Half-Life 2 Gravity Gun for GTA VI PS5 (v1.5.2).
+ * gravity_gun.g6mod — GTA V / Half-Life 2 Gravity Gun for GTA VI PS5 (v1.6.0).
  *
  * Full-stack showcase of ML6 Hub (v7) in a single <16 KiB plugin:
  *   - Native L1 Weapon Wheel Slot: Automatically renames Speargun (0x9C7767FE, GROUP_LAUNCHER)
@@ -59,11 +59,17 @@ static const gg_model_preset_t GG_MODELS[6] = {
 };
 
 typedef struct {
-    /* Settings -> MODS bridge slots (optional; works via hotkeys even if bridge is full) */
+    /* Settings -> MOD OPTIONS bridge slots (optional; works via hotkeys even if bridge is full) */
     int          tg_armed;
     int          sl_power;
+    int          sl_dist;
+    int          sl_range;
+    int          tg_hud;
     uint32_t     seq_armed;
     uint32_t     seq_power;
+    uint32_t     seq_dist;
+    uint32_t     seq_range;
+    uint32_t     seq_hud;
 
     /* Pad -> Script atomic handoff */
     volatile uint32_t armed;
@@ -114,7 +120,10 @@ typedef struct {
     uint64_t      hover_ptr;
     uint32_t      hover_kind;
     float         hold_dist;
+    float         pref_hold_dist;
+    float         lock_range;
     float         launch_speed;
+    uint32_t      hud_on;
 } gg_state_t;
 
 static gg_state_t g_gg;
@@ -433,14 +442,26 @@ static int gg_init(const gta6_api_t *api, void **ctx) {
     g_gg.h_txt_brand = g6_text_set_custom(api, 2u, GG_TXT_BRAND);
 
     uint64_t base = api->eboot_base;
+    g_gg.pref_hold_dist = 9.0f;
+    g_gg.lock_range     = 55.0f;
+    g_gg.hud_on         = 1u;
     g_gg.tg_armed = g6_settings_register_toggle(
         base, GG_TAG, "Gravity Gun Armed", "Select GRAVITY GUN on L1 Wheel, or press L1+L3",
         0, G6_EXT_FLAG_PLUGIN);
     g_gg.sl_power = g6_settings_register_float_slider(
-        base, GG_TAG, "Grav Launch Speed", "Launch velocity in m/s (25 - 150)",
-        75.0f, 25.0f, 150.0f, 15.0f, G6_EXT_FLAG_PLUGIN);
+        base, GG_TAG, "Grav Launch Speed", "Launch & punt velocity in m/s (25 - 200)",
+        75.0f, 25.0f, 200.0f, 15.0f, G6_EXT_FLAG_PLUGIN);
+    g_gg.sl_dist = g6_settings_register_float_slider(
+        base, GG_TAG, "Grav Hold Distance", "Default levitation hold distance in meters (4 - 25)",
+        9.0f, 4.0f, 25.0f, 1.0f, G6_EXT_FLAG_PLUGIN);
+    g_gg.sl_range = g6_settings_register_float_slider(
+        base, GG_TAG, "Grav Lock Range", "Max targeting lock-on range in meters (20 - 90)",
+        55.0f, 20.0f, 90.0f, 5.0f, G6_EXT_FLAG_PLUGIN);
+    g_gg.tg_hud = g6_settings_register_toggle(
+        base, GG_TAG, "Grav HUD Reticle", "Show Gravity Gun crosshair & lock-on status banner",
+        1u, G6_EXT_FLAG_PLUGIN);
 
-    api->log("[gravity_gun] v1.5.2 ready (weapon_container tag filter + async commit equip)");
+    api->log("[gravity_gun] v1.6.0 ready (5 MOD OPTIONS settings + L1 Wheel rename)");
     return 0;
 }
 
@@ -610,7 +631,7 @@ static void gg_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
     gg_state_t *st = (gg_state_t *)ctx;
     uint64_t base = api->eboot_base;
 
-    /* Sync Settings -> MODS toggle & power slider */
+    /* Sync Settings -> MOD OPTIONS controls */
     if (st->tg_armed >= 0) {
         uint32_t seq = 0u;
         int v = g6_settings_read_toggle(base, st->tg_armed, &seq);
@@ -621,11 +642,32 @@ static void gg_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
         }
     }
     if (st->sl_power >= 0) {
-        float pwr = 75.0f;
-        uint32_t seq = 0u;
+        float pwr = 75.0f; uint32_t seq = 0u;
         if (g6_settings_read_float(base, st->sl_power, &pwr, &seq) == 0 && seq != st->seq_power) {
             st->seq_power = seq;
-            if (pwr >= 15.0f && pwr <= 200.0f) st->launch_speed = pwr;
+            if (pwr >= 15.0f && pwr <= 220.0f) st->launch_speed = pwr;
+        }
+    }
+    if (st->sl_dist >= 0) {
+        float dst = 9.0f; uint32_t seq = 0u;
+        if (g6_settings_read_float(base, st->sl_dist, &dst, &seq) == 0 && seq != st->seq_dist) {
+            st->seq_dist = seq;
+            if (dst >= 4.0f && dst <= 30.0f) { st->pref_hold_dist = dst; st->hold_dist = dst; }
+        }
+    }
+    if (st->sl_range >= 0) {
+        float rng = 55.0f; uint32_t seq = 0u;
+        if (g6_settings_read_float(base, st->sl_range, &rng, &seq) == 0 && seq != st->seq_range) {
+            st->seq_range = seq;
+            if (rng >= 15.0f && rng <= 100.0f) st->lock_range = rng;
+        }
+    }
+    if (st->tg_hud >= 0) {
+        uint32_t seq = 0u;
+        int v = g6_settings_read_toggle(base, st->tg_hud, &seq);
+        if (v >= 0 && seq != st->seq_hud) {
+            st->seq_hud = seq;
+            st->hud_on = v ? 1u : 0u;
         }
     }
 
@@ -779,20 +821,23 @@ static void gg_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
         uint64_t bp = 0ULL;
         uint32_t bk = GG_KIND_NONE;
         float best = 1e9f;
-        /* Vehicles: 2.8m base hitbox, 55m max, highest priority (-2.0) */
+        float rng_v = st->lock_range;
+        float rng_p = rng_v * 0.76f;
+        float rng_o = rng_v * 0.58f;
+        /* Vehicles: 2.8m base hitbox, configurable max range, highest priority (-2.0) */
         gg_scan_pool(api, G6_POOL_VEHICLE_RVA, G6_ENTITY_TYPE_VEHICLE, GG_KIND_VEH,
                      my_ped_ptr, my_veh_ptr, st->prop_ptr, cam_pos, cam_fwd,
-                     1.5f, 55.0f, 2.8f, 0.14f, -2.0f, &bp, &bk, &best);
-        /* Peds: 1.25m base hitbox, 42m max, second priority (-1.5) */
+                     1.5f, rng_v, 2.8f, 0.14f, -2.0f, &bp, &bk, &best);
+        /* Peds: 1.25m base hitbox, second priority (-1.5) */
         gg_scan_pool(api, G6_POOL_PED_RVA, G6_ENTITY_TYPE_PED, GG_KIND_PED,
                      my_ped_ptr, my_veh_ptr, st->prop_ptr, cam_pos, cam_fwd,
-                     1.2f, 42.0f, 1.25f, 0.10f, -1.5f, &bp, &bk, &best);
-        /* Objects: 0.85m base hitbox, 32m max. Exclude the player's own in-hand weapon object
+                     1.2f, rng_p, 1.25f, 0.10f, -1.5f, &bp, &bk, &best);
+        /* Objects: 0.85m base hitbox. Exclude the player's own in-hand weapon object
          * (sits right on the aim ray; grabbing/punting a ped-owned weapon entity is unsafe). */
         gta6_handle_t cw = g6_get_current_weapon_entity(api, me, 0);
         gg_scan_pool(api, G6_POOL_OBJECT_RVA, G6_ENTITY_TYPE_OBJECT, GG_KIND_OBJ,
                      g6_handle_to_entity(api, &cw), my_veh_ptr, st->prop_ptr, cam_pos, cam_fwd,
-                     1.2f, 32.0f, 0.85f, 0.07f, 0.0f, &bp, &bk, &best);
+                     1.2f, rng_o, 0.85f, 0.07f, 0.0f, &bp, &bk, &best);
         st->hover_ptr  = bp;
         st->hover_kind = bk;
     }
@@ -810,7 +855,9 @@ static void gg_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
                 st->held_kind   = st->hover_kind;
                 st->held_ticks  = 0u;
                 __atomic_store_n(&st->holding, 1u, __ATOMIC_RELEASE);
-                st->hold_dist   = (st->held_kind == GG_KIND_VEH) ? 11.0f : 6.5f;
+                st->hold_dist   = (st->held_kind == GG_KIND_VEH)
+                                  ? gg_clampf(st->pref_hold_dist + 2.0f, 6.0f, 28.0f)
+                                  : st->pref_hold_dist;
 
                 /* Wake Havok physics using ONLY 100% live-proven PS5 natives! */
                 if (st->held_kind == GG_KIND_PED) {
@@ -920,6 +967,7 @@ static void gg_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
     }
 
     /* Render Gravity Gun 2D HUD (reticle + best-axis 3x5 micro-font status banner) */
+    if (!st->hud_on) return;
     if (st->held_ptr != 0ULL) {
         g6_draw_crosshair(api, 0.020f, 0.008f, 0.0032f, 255, 80, 210, 240);
         const char *lbl = (st->held_kind == GG_KIND_VEH) ? "HOLD VEH R2 LAUNCH" :
@@ -956,13 +1004,16 @@ static void gg_unload(const gta6_api_t *api, void *ctx) {
 
     g6_settings_unregister_toggle(base, st->tg_armed, GG_TAG);
     g6_settings_unregister_toggle(base, st->sl_power, GG_TAG);
+    g6_settings_unregister_toggle(base, st->sl_dist,  GG_TAG);
+    g6_settings_unregister_toggle(base, st->sl_range, GG_TAG);
+    g6_settings_unregister_toggle(base, st->tg_hud,   GG_TAG);
 }
 
 G6MOD_DEFINE(
     .name        = "Gravity Gun",
-    .version     = "1.5.2",
+    .version     = "1.6.0",
     .author      = "ML6",
-    .description = "HL2 Gravity Gun in your L1 Weapon Wheel! Select GRAVITY GUN (or L1+L3), L2+R1 Grab, R2 Launch/Punt.",
+    .description = "HL2 Gravity Gun in your L1 Weapon Wheel! L2+R1 Grab, R2 Launch/Punt + 5 live MOD OPTIONS settings.",
     .on_init     = gg_init,
     .on_pad      = gg_pad,
     .on_tick     = gg_tick,

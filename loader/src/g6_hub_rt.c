@@ -637,6 +637,26 @@ void g6_hub_if60_vt10(uint8_t *ifc, const uint32_t *prop_hash, uint8_t prop_type
     settings_on_slider(ifc - 0x60u);
 }
 
+static void settings_push_tab(uint64_t base, void *list,
+                              uint32_t page_hash, uint32_t deeplink_hash, uint32_t title_hash) {
+    uint8_t *e = (uint8_t *)((fn_tab_alloc_t)(base + G6_SETTINGS_TAB_ALLOC_RVA))(0x40u);
+    if (!e) return;
+    api_memset(e, 0, 0x40u);
+    ((fn_tab_ctor_t)(base + G6_SETTINGS_TAB_CTOR_RVA))(e);
+    *(uint64_t *)(e + 0x18u) = 0ULL;
+    *(uint32_t *)(e + 0x20u) = 0u;
+    e[0x24u]                 = 0u;
+    *(void **)(e + 0x00u)    = (void *)(base + G6_SETTINGS_TAB_VT00_RVA);
+    *(void **)(e + 0x10u)    = (void *)(base + G6_SETTINGS_TAB_VT10_RVA);
+    *(uint32_t *)(e + 0x28u) = page_hash;
+    *(uint32_t *)(e + 0x2Cu) = deeplink_hash;
+    *(uint32_t *)(e + 0x30u) = title_hash;
+    *(uint32_t *)(e + 0x34u) = 0xE4DF46D5u; /* plain list layout */
+    e[0x38u]                 = 0u;
+
+    ((fn_tab_push_t)(base + G6_SETTINGS_TAB_PUSH_RVA))(list, e);
+}
+
 /* Called from g6_hub_settings_tab_entry right after pushing Audio tab in CSettingsMenuApp::OnOpen */
 __attribute__((noinline, used))
 void g6_settings_add_mods_tab(uint64_t base, void *list) {
@@ -649,22 +669,11 @@ void g6_settings_add_mods_tab(uint64_t base, void *list) {
     g6_settings_ui_t *ui = hub_get_ui(base);
     if (!__atomic_load_n(&ui->bridge.ready, __ATOMIC_ACQUIRE)) return;
 
-    uint8_t *e = (uint8_t *)((fn_tab_alloc_t)(base + G6_SETTINGS_TAB_ALLOC_RVA))(0x40u);
-    if (!e) return;
-    api_memset(e, 0, 0x40u);
-    ((fn_tab_ctor_t)(base + G6_SETTINGS_TAB_CTOR_RVA))(e);
-    *(uint64_t *)(e + 0x18u) = 0ULL;
-    *(uint32_t *)(e + 0x20u) = 0u;
-    e[0x24u]                 = 0u;
-    *(void **)(e + 0x00u)    = (void *)(base + G6_SETTINGS_TAB_VT00_RVA);
-    *(void **)(e + 0x10u)    = (void *)(base + G6_SETTINGS_TAB_VT10_RVA);
-    *(uint32_t *)(e + 0x28u) = G6_SETTINGS_PAGE_MODS;
-    *(uint32_t *)(e + 0x2Cu) = G6_SETTINGS_MODS_DEEPLINK;
-    *(uint32_t *)(e + 0x30u) = G6_TEXT_HASH_BASE + G6_TEXT_IDX_TAB; /* "MODS" */
-    *(uint32_t *)(e + 0x34u) = 0xE4DF46D5u; /* plain list layout */
-    e[0x38u]                 = 0u;
-
-    ((fn_tab_push_t)(base + G6_SETTINGS_TAB_PUSH_RVA))(list, e);
+    /* Push 2 native Rockstar tabs right after AUDIO: MODS (plugin switches) + MOD OPTIONS (sliders/toggles) */
+    settings_push_tab(base, list, G6_SETTINGS_PAGE_MODS,
+                      G6_SETTINGS_MODS_DEEPLINK, G6_TEXT_HASH_BASE + G6_TEXT_IDX_TAB);
+    settings_push_tab(base, list, G6_SETTINGS_PAGE_OPTIONS,
+                      G6_SETTINGS_OPTIONS_DEEPLINK, G6_TEXT_HASH_BASE + G6_TEXT_IDX_CTRL_GROUP);
     __atomic_fetch_add(&ui->bridge.tab_hits, 1u, __ATOMIC_RELAXED);
 }
 
@@ -713,79 +722,100 @@ void g6_settings_post_enum(uint64_t base, uint8_t *builder, uint32_t page_hash) 
 
     __atomic_fetch_add(&ui->bridge.pop_hits, 1u, __ATOMIC_RELAXED);
     __atomic_store_n(&ui->bridge.last_page_hash, page_hash, __ATOMIC_RELAXED);
-    if (page_hash != ui->bridge.page_hash) return;
+    int is_mods_tab = (page_hash == ui->bridge.page_hash) ? 1 : 0;
+    int is_opts_tab = (page_hash == G6_SETTINGS_PAGE_OPTIONS) ? 1 : 0;
+    if (!is_mods_tab && !is_opts_tab) return;
 
     void *txt_vtbl = (void *)(base + G6_TEXT_ENTRY_VTBL_RVA);
-    uint32_t n = 0u;
 
-    /* Group 1: Loaded .g6mod plugin slots */
-    for (uint32_t i = 0u; i < G6_MAX_SLOTS && n < G6_UI_MAX_ROWS; ++i) {
-        g6_slot_t *sl = &st->slots[i];
-        uint32_t s = __atomic_load_n(&sl->state, __ATOMIC_ACQUIRE);
-        if (s == G6_SLOT_EMPTY || s == G6_SLOT_UNLOADED) continue;
+    if (is_mods_tab) {
+        /* Tab 1 (MODS): Loaded .g6mod plugin switches in disjoint rows [0..15] */
+        uint32_t n = 0u;
+        for (uint32_t i = 0u; i < G6_MAX_SLOTS && n < G6_MAX_SLOTS; ++i) {
+            g6_slot_t *sl = &st->slots[i];
+            uint32_t s = __atomic_load_n(&sl->state, __ATOMIC_ACQUIRE);
+            if (s == G6_SLOT_EMPTY || s == G6_SLOT_UNLOADED) continue;
 
-        g6_slot_meta_t *meta = &ui->slot_meta[i];
-        if (__atomic_load_n(&meta->retiring, __ATOMIC_ACQUIRE) != 0u) continue;
-        uint32_t gen = __atomic_load_n(&meta->generation, __ATOMIC_ACQUIRE);
+            g6_slot_meta_t *meta = &ui->slot_meta[i];
+            if (__atomic_load_n(&meta->retiring, __ATOMIC_ACQUIRE) != 0u) continue;
+            uint32_t gen = __atomic_load_n(&meta->generation, __ATOMIC_ACQUIRE);
 
-        uint8_t bool_val = 0u;
-        if (s == G6_SLOT_ACTIVE || s == G6_SLOT_PENDING_INIT) bool_val = 1u;
-        else if ((s == G6_SLOT_INITIALIZING || s == G6_SLOT_STOPPING) &&
-                 __atomic_load_n(&meta->desired_on, __ATOMIC_ACQUIRE) != 0u) bool_val = 1u;
-        uint8_t disabled_flag = (s == G6_SLOT_FAILED) ? 1u : 0u;
+            uint8_t bool_val = 0u;
+            if (s == G6_SLOT_ACTIVE || s == G6_SLOT_PENDING_INIT) bool_val = 1u;
+            else if ((s == G6_SLOT_INITIALIZING || s == G6_SLOT_STOPPING) &&
+                     __atomic_load_n(&meta->desired_on, __ATOMIC_ACQUIRE) != 0u) bool_val = 1u;
+            uint8_t disabled_flag = (s == G6_SLOT_FAILED) ? 1u : 0u;
 
-        const char *nm = (meta->name[0] != '\0') ? meta->name : sl->slug;
-        char *lp = ui->row_label[n];
-        char *le = lp + sizeof(ui->row_label[n]) - 1u;
-        lp = ui_put_str(lp, le, nm, 44u);
-        *lp = '\0';
+            const char *nm = (meta->name[0] != '\0') ? meta->name : sl->slug;
+            char *lp = ui->row_label[n];
+            char *le = lp + sizeof(ui->row_label[n]) - 1u;
+            lp = ui_put_str(lp, le, nm, 44u);
+            *lp = '\0';
 
-        char *dp = ui->plugin_desc[i];
-        char *de = dp + sizeof(ui->plugin_desc[i]) - 1u;
-        if (s == G6_SLOT_FAILED) {
-            dp = ui_put_str(dp, de, ui->str.err_pfx, 16u);
-            dp = ui_put_i32(dp, de, sl->init_rc);
-        } else {
-            if (meta->desc[0] != '\0') {
-                dp = ui_put_str(dp, de, meta->desc, 107u);
-                dp = ui_put_ch(dp, de, '\n');
-                dp = ui_put_ch(dp, de, '\n');
+            char *dp = ui->plugin_desc[i];
+            char *de = dp + sizeof(ui->plugin_desc[i]) - 1u;
+            if (s == G6_SLOT_FAILED) {
+                dp = ui_put_str(dp, de, ui->str.err_pfx, 16u);
+                dp = ui_put_i32(dp, de, sl->init_rc);
+            } else {
+                if (meta->desc[0] != '\0') {
+                    dp = ui_put_str(dp, de, meta->desc, 107u);
+                    dp = ui_put_ch(dp, de, '\n');
+                    dp = ui_put_ch(dp, de, '\n');
+                }
+                if (meta->version[0] != '\0') {
+                    dp = ui_put_ch(dp, de, 'v');
+                    dp = ui_put_str(dp, de, meta->version, 11u);
+                }
+                if (meta->author[0] != '\0') {
+                    dp = ui_put_str(dp, de, ui->str.by_pfx, 8u);
+                    dp = ui_put_str(dp, de, meta->author, 23u);
+                }
+                dp = ui_put_str(dp, de, ui->str.sep_pfx, 8u);
+                const char *st_txt = ui->str.st_pend;
+                if (s == G6_SLOT_ACTIVE) st_txt = ui->str.st_active;
+                else if (s == G6_SLOT_DISABLED) st_txt = ui->str.st_off;
+                dp = ui_put_str(dp, de, st_txt, 16u);
             }
-            if (meta->version[0] != '\0') {
-                dp = ui_put_ch(dp, de, 'v');
-                dp = ui_put_str(dp, de, meta->version, 11u);
-            }
-            if (meta->author[0] != '\0') {
-                dp = ui_put_str(dp, de, ui->str.by_pfx, 8u);
-                dp = ui_put_str(dp, de, meta->author, 23u);
-            }
-            dp = ui_put_str(dp, de, ui->str.sep_pfx, 8u);
-            const char *st_txt = ui->str.st_pend;
-            if (s == G6_SLOT_ACTIVE) st_txt = ui->str.st_active;
-            else if (s == G6_SLOT_DISABLED) st_txt = ui->str.st_off;
-            dp = ui_put_str(dp, de, st_txt, 16u);
+            *dp = '\0';
+
+            uint32_t lbl_idx  = G6_TEXT_IDX_ROW_LBL0 + n;
+            uint32_t desc_idx = G6_TEXT_IDX_ROW_DESC0 + n;
+            ui->text_entries[lbl_idx].vtbl  = txt_vtbl;
+            ui->text_entries[desc_idx].vtbl = txt_vtbl;
+            __atomic_store_n(&ui->text_entries[lbl_idx].text,  ui->row_label[n],   __ATOMIC_RELEASE);
+            __atomic_store_n(&ui->text_entries[desc_idx].text, ui->plugin_desc[i], __ATOMIC_RELEASE);
+
+            ui->row_kind[n]   = G6_UI_KIND_PLUGIN;
+            ui->row_target[n] = (uint8_t)i;
+            ui->row_shadow[n] = bool_val;
+            ui->row_gen[n]    = gen;
+            settings_fill_toggle_row(ui, n, G6_TEXT_HASH_BASE + lbl_idx, G6_TEXT_HASH_BASE + desc_idx,
+                                     bool_val, disabled_flag);
+            n++;
         }
-        *dp = '\0';
 
-        uint32_t lbl_idx  = G6_TEXT_IDX_ROW_LBL0 + n;
-        uint32_t desc_idx = G6_TEXT_IDX_ROW_DESC0 + n;
-        ui->text_entries[lbl_idx].vtbl  = txt_vtbl;
-        ui->text_entries[desc_idx].vtbl = txt_vtbl;
-        __atomic_store_n(&ui->text_entries[lbl_idx].text,  ui->row_label[n],   __ATOMIC_RELEASE);
-        __atomic_store_n(&ui->text_entries[desc_idx].text, ui->plugin_desc[i], __ATOMIC_RELEASE);
-
-        ui->row_kind[n]   = G6_UI_KIND_PLUGIN;
-        ui->row_target[n] = (uint8_t)i;
-        ui->row_shadow[n] = bool_val;
-        ui->row_gen[n]    = gen;
-        settings_fill_toggle_row(ui, n, G6_TEXT_HASH_BASE + lbl_idx, G6_TEXT_HASH_BASE + desc_idx,
-                                 bool_val, disabled_flag);
-        n++;
+        if (n == 0u) {
+            ui->row_kind[0]   = G6_UI_KIND_INFO;
+            ui->row_target[0] = 0u;
+            ui->row_shadow[0] = 0u;
+            ui->row_gen[0]    = 0u;
+            settings_fill_toggle_row(ui, 0u,
+                                     G6_TEXT_HASH_BASE + G6_TEXT_IDX_EMPTY_LBL,
+                                     G6_TEXT_HASH_BASE + G6_TEXT_IDX_EMPTY_DESC,
+                                     0u, 1u);
+            n = 1u;
+        }
+        settings_append_group(base, builder, ui, G6_TEXT_HASH_BASE + G6_TEXT_IDX_GROUP,
+                              0xFFFFFFFFu, 0u, n);
+        __atomic_store_n(&ui->bridge.active_rows, n, __ATOMIC_RELAXED);
+        __atomic_fetch_add(&ui->bridge.pop_injected, 1u, __ATOMIC_RELAXED);
+        return;
     }
-    uint32_t plugin_cnt = n;
 
-    /* Group 2: Shared Settings Bridge (G6SB v2) controls (toggles, sliders, actions, .g6patch) */
-    uint32_t ext_start = n;
+    /* Tab 2 (MOD OPTIONS): G6SB v2 sliders, toggles, actions & .g6patch in disjoint rows [16..27] */
+    uint32_t ext_start = G6_MAX_SLOTS;
+    uint32_t n = ext_start;
     for (uint32_t e = 0u; e < G6_MAX_EXT_TOGGLES && n < G6_UI_MAX_ROWS; ++e) {
         g6_ext_toggle_t *ext = &ui->bridge.ext[e];
         if (__atomic_load_n(&ext->state, __ATOMIC_ACQUIRE) != G6_EXT_ACTIVE) continue;
@@ -831,29 +861,28 @@ void g6_settings_post_enum(uint64_t base, uint8_t *builder, uint32_t page_hash) 
     }
     uint32_t ext_cnt = n - ext_start;
 
-    if (n == 0u) {
-        ui->row_kind[0]   = G6_UI_KIND_INFO;
-        ui->row_target[0] = 0u;
-        ui->row_shadow[0] = 0u;
-        ui->row_gen[0]    = 0u;
-        settings_fill_toggle_row(ui, 0u,
-                                 G6_TEXT_HASH_BASE + G6_TEXT_IDX_EMPTY_LBL,
-                                 G6_TEXT_HASH_BASE + G6_TEXT_IDX_EMPTY_DESC,
+    if (ext_cnt == 0u) {
+        uint32_t lbl_idx  = G6_TEXT_IDX_ROW_LBL0 + ext_start;
+        uint32_t desc_idx = G6_TEXT_IDX_ROW_DESC0 + ext_start;
+        ui->text_entries[lbl_idx].vtbl  = txt_vtbl;
+        ui->text_entries[desc_idx].vtbl = txt_vtbl;
+        __atomic_store_n(&ui->text_entries[lbl_idx].text,  ui->str.no_opt_lbl,  __ATOMIC_RELEASE);
+        __atomic_store_n(&ui->text_entries[desc_idx].text, ui->str.no_opt_desc, __ATOMIC_RELEASE);
+
+        ui->row_kind[ext_start]   = G6_UI_KIND_INFO;
+        ui->row_target[ext_start] = 0u;
+        ui->row_shadow[ext_start] = 0u;
+        ui->row_gen[ext_start]    = 0u;
+        settings_fill_toggle_row(ui, ext_start,
+                                 G6_TEXT_HASH_BASE + lbl_idx,
+                                 G6_TEXT_HASH_BASE + desc_idx,
                                  0u, 1u);
-        plugin_cnt = 1u;
-        n = 1u;
+        ext_cnt = 1u;
     }
 
-    if (plugin_cnt > 0u) {
-        settings_append_group(base, builder, ui, G6_TEXT_HASH_BASE + G6_TEXT_IDX_GROUP,
-                              0xFFFFFFFFu, 0u, plugin_cnt);
-    }
-    if (ext_cnt > 0u) {
-        settings_append_group(base, builder, ui, G6_TEXT_HASH_BASE + G6_TEXT_IDX_CTRL_GROUP,
-                              0xFFFFFFFEu, ext_start, ext_cnt);
-    }
-
-    __atomic_store_n(&ui->bridge.active_rows, n, __ATOMIC_RELAXED);
+    settings_append_group(base, builder, ui, G6_TEXT_HASH_BASE + G6_TEXT_IDX_CTRL_GROUP,
+                          0xFFFFFFFFu, ext_start, ext_cnt);
+    __atomic_store_n(&ui->bridge.active_rows, ext_cnt, __ATOMIC_RELAXED);
     __atomic_fetch_add(&ui->bridge.pop_injected, 1u, __ATOMIC_RELAXED);
 }
 

@@ -27,9 +27,11 @@
 #define G6_EXT_PLUGIN_SLOTS         8u          /* exclusive range [0..7] for in-process .g6mod plugins */
 #define G6_EXT_EXTERNAL_FIRST       8u          /* exclusive range [8..11] for daemon .g6patch & external payloads */
 
-/* Dedicated MODS tab page hash (= TextDb::Find custom slot 1 -> "MODS" whether read from +0x28 or +0x30) */
-#define G6_SETTINGS_PAGE_MODS       0x66473601u /* resolves to "MODS" */
-#define G6_SETTINGS_MODS_DEEPLINK   0xBF340AABu /* JOAAT("mods") */
+/* Dedicated MODS & MOD OPTIONS tab page hashes (resolve via TextDb::Find custom slots 1 & 60) */
+#define G6_SETTINGS_PAGE_MODS          0x66473601u /* resolves to "MODS" */
+#define G6_SETTINGS_MODS_DEEPLINK      0xBF340AABu /* JOAAT("mods") */
+#define G6_SETTINGS_PAGE_OPTIONS       0x6647363Cu /* resolves to "MOD OPTIONS" */
+#define G6_SETTINGS_OPTIONS_DEEPLINK   0xC7A82E1Du /* JOAAT("mod_options") */
 
 /* Control widget types */
 #define G6_CTRL_BOOL                0u /* ON/OFF switch */

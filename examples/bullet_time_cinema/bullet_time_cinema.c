@@ -1,12 +1,18 @@
 /* SPDX-License-Identifier: MIT
- * bullet_time_cinema.c — Instant Hotkey Cinema, Bullet-Time & Live Weather Cycler (.g6mod)!
+ * bullet_time_cinema.c — Matrix Bullet-Time Cinema & Live Weather/Lighting Cycler (.g6mod)!
  *
  * Zero-menu instant hotkeys:
- *   - Hold L3 + R1 : Max Payne Bullet-Time (0.28x slow-mo + audio whoosh + gentle rumble!)
- *   - Press L3 + L1: Cycle 15 weather presets from CWeather::ms_WeatherTypes.
+ *   - Hold L3 + R1     : Matrix Bullet-Time (slow-mo + green Matrix cinema tint + audio whoosh + rumble!)
+ *   - Press L3 + L1    : Cycle 15 weather presets from CWeather::ms_WeatherTypes.
  *   - Press L3 + Square: Cycle Vice City Lighting Presets (Golden Sunset / Neon Night / Dawn / Noon)
+ *
+ * Native Pause -> Settings -> MOD OPTIONS controls:
+ *   - Bullet Time Speed   (0.10x - 0.65x float slider, default 0.28x)
+ *   - Matrix Green Filter (ON/OFF toggle, default ON)
  */
 #include <gta6/sdk.h>
+
+#define BTCN_TAG G6_TAG4('B', 'T', 'C', 'N')
 
 static const uint32_t WEATHER_HASHES[15] = {
     G6_WEATHER_HIGHPRESSURE, G6_WEATHER_SUNNY,        G6_WEATHER_MISTY,
@@ -39,6 +45,12 @@ typedef struct {
     uint32_t          bt_active;
     uint32_t          weather_idx;
     uint32_t          tod_idx;
+    float             bt_scale;
+    uint32_t          matrix_filter;
+    int               sl_speed;
+    int               tg_filter;
+    uint32_t          seq_speed;
+    uint32_t          seq_filter;
     char              msg[96];
 } cinema_t;
 
@@ -46,8 +58,18 @@ static cinema_t g_cin;
 
 static int on_init(const gta6_api_t *api, void **ctx) {
     api->memset_fn(&g_cin, 0, sizeof(g_cin));
+    g_cin.bt_scale      = 0.28f;
+    g_cin.matrix_filter = 1u;
+    g_cin.sl_speed      = g6_settings_register_float_slider(
+        api->eboot_base, BTCN_TAG, "Bullet Time Speed",
+        "Slow-mo time scale while holding L3+R1 (0.10x - 0.65x)",
+        0.28f, 0.10f, 0.65f, 0.05f, G6_EXT_FLAG_PLUGIN);
+    g_cin.tg_filter     = g6_settings_register_toggle(
+        api->eboot_base, BTCN_TAG, "Matrix Green Filter",
+        "Show Matrix-style green tint & cinema bars during Bullet Time",
+        1u, G6_EXT_FLAG_PLUGIN);
     *ctx = &g_cin;
-    api->log("[bullet_time_cinema] ready (L3+R1 Bullet-Time, L3+L1 Weather, L3+Square Time)");
+    api->log("[bullet_time_cinema] v1.1.0 ready (L3+R1 Matrix Bullet-Time, L3+L1 Weather, L3+Square Time)");
     return 0;
 }
 
@@ -69,8 +91,43 @@ static void on_pad(const gta6_api_t *api, gta6_pad_t *pad, void *ctx) {
     }
 }
 
+static void draw_matrix_overlay(const gta6_api_t *api) {
+    /* Full-screen translucent Matrix green cinema filter wash */
+    g6_draw_rect(api, 0.5f, 0.5f, 1.0f, 1.0f, 12, 185, 58, 52);
+    /* Subtle darker emerald cinema letterbox bars + crisp neon-green accent trims */
+    g6_draw_rect(api, 0.5f, 0.030f, 1.0f, 0.060f, 4, 24, 8, 185);
+    g6_draw_rect(api, 0.5f, 0.970f, 1.0f, 0.060f, 4, 24, 8, 185);
+    g6_draw_rect(api, 0.5f, 0.061f, 1.0f, 0.0025f, 45, 255, 100, 190);
+    g6_draw_rect(api, 0.5f, 0.939f, 1.0f, 0.0025f, 45, 255, 100, 190);
+    /* Crisp neon-green micro-font HUD indicator */
+    g6_draw_banner_micro(api, "MATRIX BULLET TIME", 0.5f, 0.030f, 0.016f, 65, 255, 110, 235);
+}
+
 static void on_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
     cinema_t *c = (cinema_t *)ctx;
+    uint64_t base = api->eboot_base;
+
+    /* Sync Settings -> MOD OPTIONS controls */
+    if (c->sl_speed >= 0) {
+        float v = 0.28f;
+        uint32_t seq = 0u;
+        if (g6_settings_read_float(base, c->sl_speed, &v, &seq) == 0 && seq != c->seq_speed) {
+            c->seq_speed = seq;
+            if (v >= 0.08f && v <= 0.70f) {
+                c->bt_scale = v;
+                if (c->bt_active) g6_set_time_scale(api, c->bt_scale);
+            }
+        }
+    }
+    if (c->tg_filter >= 0) {
+        uint32_t seq = 0u;
+        int v = g6_settings_read_toggle(base, c->tg_filter, &seq);
+        if (v >= 0 && seq != c->seq_filter) {
+            c->seq_filter = seq;
+            c->matrix_filter = v ? 1u : 0u;
+        }
+    }
+
     uint32_t weather = __atomic_exchange_n(&c->want_next_weather, 0u, __ATOMIC_ACQ_REL);
     uint32_t tod = __atomic_exchange_n(&c->want_next_tod, 0u, __ATOMIC_ACQ_REL);
     if (fr->paused || fr->ped_dead || fr->local_ped == 0) {
@@ -82,9 +139,13 @@ static void on_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
     uint32_t want = __atomic_load_n(&c->want_bt, __ATOMIC_ACQUIRE);
     if (want != c->bt_active) {
         c->bt_active = want;
-        g6_set_time_scale(api, want ? 0.28f : 1.0f);
+        g6_set_time_scale(api, want ? c->bt_scale : 1.0f);
         api->play_sound_fe(G6_SND_WHOOSH, "PLAYER_SWITCH_CUSTOM_SOUNDSET");
         g6_set_pad_shake(api, want ? 180 : 90, want ? 150 : 90);
+    }
+
+    if (c->bt_active && c->matrix_filter) {
+        draw_matrix_overlay(api);
     }
 
     /* Cycle the 15 weather presets. */
@@ -117,13 +178,15 @@ static void on_unload(const gta6_api_t *api, void *ctx) {
     cinema_t *c = (cinema_t *)ctx;
     if (c->bt_active) g6_set_time_scale(api, 1.0f);
     c->bt_active = 0u;
+    g6_settings_unregister_toggle(api->eboot_base, c->sl_speed,  BTCN_TAG);
+    g6_settings_unregister_toggle(api->eboot_base, c->tg_filter, BTCN_TAG);
 }
 
 G6MOD_DEFINE(
-    .name        = "bullet_time_cinema",
-    .version     = "1.0.0",
+    .name        = "Bullet Time Cinema",
+    .version     = "1.1.0",
     .author      = "ML6",
-    .description = "Slow-mo bullet time & live weather/lighting cycler. Hold L3+R1 slow-mo, L3+L1 weather, L3+Square time.",
+    .description = "Matrix green-filter slow-mo bullet time & weather/lighting cycler. Hold L3+R1, L3+L1 weather, L3+Square time.",
     .on_init     = on_init,
     .on_pad      = on_pad,
     .on_tick     = on_tick,
