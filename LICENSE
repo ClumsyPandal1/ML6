@@ -1,0 +1,40 @@
+ML6 (Native GTA VI Modding Framework) is licensed in two scopes:
+
+1. MIT License (text below): the SDK headers, examples, tools, databases and
+   all other files, except those listed in scope 2.
+
+2. GNU General Public License, version 3 (full text in LICENSE-GPL3):
+     - loader/src/ptwalk.c, ported from ps5debug-NG by OpenSourcereR
+       (https://github.com/OpenSourcereR-dev/ps5debug-NG) [GPL-3.0-only]
+     - include/gta6/ptwalk.h, the header of that file [GPL-3.0-only]
+     - every compiled PS5 ELF binary linked with ptwalk or the ps5-payload-dev/sdk
+       runtime (https://github.com/ps5-payload-dev/sdk, GPL-3.0-or-later), as a whole:
+       gta6_modloader.elf, gta6_modloader_daemon.elf, and tools/gta6_probe.elf
+
+Each source file states its license in its SPDX-License-Identifier line. The
+MIT-licensed sources that are linked into the scope 2 binaries stay available
+under the MIT License on their own.
+
+--------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2026 ClumsyPandali & ML6 Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

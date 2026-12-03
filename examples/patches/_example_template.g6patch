@@ -1,0 +1,34 @@
+# Template .g6patch file (prefixed with '_' so ML6 Core skips it automatically).
+# Remove the leading '_' only on real, verified patches targeting PPSA38500 v01.002.001.
+# Validate before deploying with:
+#   python3 tools/gta6_patch.py validate my_patch.g6patch --eboot path/to/eboot.bin
+
+[g6patch]
+format=1
+id=example.template
+build=PPSA38500_01002001
+name=Example Patch Template
+author=ML6
+version=1.0.0
+description=Reference syntax only; do not apply blindly.
+category=graphics
+toggle=daemon
+default=off
+
+[writes]
+# Syntax: <RVA>=<OP> | orig=<EXACT_HEX> | segment=<text|rw>
+# Supported operations:
+#   hex:<HEX>      raw bytes
+#   f32:<FLOAT>    little-endian IEEE-754 float (e.g. FOV / render scale)
+#   u32:<UINT>     little-endian unsigned 32-bit int
+#   i32:<INT>      little-endian signed 32-bit int
+#   u64:<UINT>     little-endian unsigned 64-bit int
+#   nop:<N>        N bytes of 0x90 (1..256)
+#   ret            C3 (1 byte)
+#   ret0           31 C0 C3 (3 bytes)
+#   ret1           B8 01 00 00 00 C3 (6 bytes)
+#
+# Every write MUST include exact orig= bytes of the same length; ML6 Core
+# verifies ALL original bytes and checks for overlaps with the Hub, plugin caves,
+# hooks, community mod reservations, and other patches before modifying anything.
+0x000012D0=ret | orig=C3 | segment=text

@@ -1,0 +1,35 @@
+# GTA V / RDR2 Mod Loader Parity & ML6 Roadmap
+
+This document compares classic PC and PlayStation mod loaders (**ScriptHookV**, **ScriptHookRDR2**, **OpenIV.asi / Lenny's Mod Loader**, **RAGE Plugin Hook**, and **GoldHEN / Illusion0001 Patch Managers**) against **ML6** (**ML6 Core** + **ML6 Hub v7** + **ML6 SDK** + **ML6 Mesh**) on jailbroken PS5 (`PPSA38500 v01.002.001`), separating what is **live-proven on PS5**, what is **built & host-tested**, and what is a **hard PS5 / XOM boundary** (with practical workarounds).
+
+> **Honesty note:** Items verified statically or on the Linux host are explicitly marked as *built & host-tested, pending live PS5 run* until exercised on real PS5 hardware.
+
+---
+
+## Parity Matrix
+
+| Capability | GTA V / RDR2 / GoldHEN Baseline | ML6 Status (`v0.1-alpha`, Hub v7) | PS5 / RAGE 9 Technical Reality |
+|---|---|---|---|
+| **Multi-plugin drop-in loader** | ASI Loader / GoldHEN `.prx` | **Live-proven on PS5** (16 `.g6mod` slots, 180 KiB XOM + 256 KiB RW, USB + `/data/gta6_mods`, LAN hot-reload) | Split-section `ET_REL` relocator keeps `.text` in boot-only `.ctors` caves and RW data in scratch BSS (`ptrace`-free). |
+| **Native in-game Settings UI** | NativeUI / Menyoo / GoldHEN UI | **Live-proven on PS5 (Hub v7)** — Dedicated `MODS` tab (after `AUDIO`), mod hover descriptions, toggles, int/float sliders & actions | Hooks `TextDb::Find` (`0x01F6B340`), `CSettingsPage::Populate` (`0x052BF070`), and tab builder (`0x051D2470`) with cloned toggle/s32/f32 vtables and Restore-Defaults guards. |
+| **Persistent ON/OFF preferences** | `plugins.ini` / mod `.ini` | **Implemented** (`/data/gta6_mods/config.ini` loaded on boot; auto-saved by daemon on Settings toggle) | One-shot loader reads initial states; daemon persists live in-game toggles automatically. |
+| **Verified drop-in patches (FPS/FOV/graphics)** | GoldHEN / Illusion0001 XML/JSON patches | **Implemented** (`*.g6patch` + `tools/gta6_patch.py` AOB compiler + live Settings/LAN toggle; template live-loaded on PS5) | Typed writes (`hex/f32/u32/i32/u64/nop/ret/ret0/ret1`), mandatory `orig=` checks, anti-overlap guards, `SIGSTOP` atomic apply + rollback. |
+| **External payload UI coexistence** | Ad-hoc / separate overlays | **Live-proven bridge (`G6SB v2`, Hub v7)** (`include/gta6/settings_bridge.h`, `"G6SB"` at `0x0E0A8000`) | 12 slots (`8` plugin slots + `4` external/patch slots) supporting bool toggles, int/float sliders, and action buttons for `.g6mod` plugins, `.g6patch` files, and standalone payloads. |
+| **Entity Pool enumeration** (`worldGetAllPeds/Vehicles/Objects`) | ScriptHookV pool iterators | **Live-proven on PS5** (`Veh`, `Ped`, `Obj` pools, sector-packed coords, `fwScriptGuid` handles, and Gravity Gun ray-cylinder scan) | RAGE 9 pool globals (`0x0D827180`, `0x0DCECE80`, `0x0DCEBCB0`), `fwScriptGuid` (`0x006CCC70` / `0x008962F0`), and ECS managers. |
+| **Script Globals** (`getGlobalPtr`) | ScriptHookV `sm_Globals[64]` | **SDK Header Ready** (`g6_get_script_global_ptr()` in `pools.h`, static-verified) | RAGE 9 replaced `sm_Globals[64]` with per-program globals (`prog+0x158`, size `prog+0x128`, store `0x0AB70CD0` / `0x06E3E750`). Scalar writes only (GC card table). |
+| **Cooperative Script Fibers (`WAIT(ms)`)** | ScriptHookV `WAIT()` / RPH `GameFiber` | **Built & host-tested** (`include/gta6/fiber.h` + `vice_playground.g6mod` linear mission, pending live PS5 run) | Pure x86-64 stackful cooperative switching on the verified script thread (`g6_fiber_start/tick/wait_ms/cancel`) with clean unload cancel. |
+| **2D On-Screen Drawing** (`DRAW_RECT` / `DRAW_SPRITE`) | ScriptHookV `GRAPHICS::DRAW_RECT` & `DRAW_TEXT` | **Live-proven on PS5** (crosshair, quads & 3×5 micro-font banners via `gravity_gun.g6mod` + `include/gta6/draw2d.h`); **no retail `DRAW_TEXT` native found** | Live 400-entry queue (`0x0C342EE0`) via `0x06B7F960` (`movie=-1` untextured quad) & `0x06B848F0` (textured sprite). Text rendered via 3×5 quad micro-font + Type-1 toasts + native `MODS` tab. |
+| **Custom 3D Models (`.obj` → PS5 GPU)** | OpenIV `.ydr` / LML model replacement | **Experimental** (GPU alloc `0x0E7911C0`, fresh bindless `V#` `0x0011FFF0`, stock clones & 1-meshlet swaps live-proven; multi-meshlet swaps hang GPU — under active investigation) | Allocates RAGE 9 MSLT + split-X 64-bit quantized VB in unified PS5 GPU memory (`0x0E7911C0`) with fresh `V#` slots (`0x0011FFF0`) and 6-frame quiesce; zero RPF9 repacking. |
+| **Custom Weapon Wheel Entries** | `weapons.meta` / Add-On Weapons | **Partially live-proven** (promise-free `AddWeaponToInventory` `0x03914BF0` live-proven in Longarm slot + `TextDb::Find` `71` live hits; Wheel detail card title override still WIP) | Delivers weapons into `weapon_container` without script promises and patches `CItemDatabase+0x110` label groups with clean revert on unload. |
+| **Live Vehicle Handling & FPS Globals** | Handling trainers / FPS patches | **Built & host-tested** (`include/gta6/handling.h` + `vice_tuner.g6mod`, pending live PS5 run) | `CHandlingDataMgr` (`0x0C57EE48`, per-vehicle `0x0065A6C0`, core component `0xB4E0F8B0`), frame period `0x0E3BE220` (µs), flip interval `0x0E7BBB08`. |
+| **Dynamic Native Invoker** (`nativeInit` / `nativeCall` by hash) | ScriptHookV runtime hash table | **6,828 pairs dumped** (`database/natives_ppsa38500_01002001.json`); **186 documented** in `natives_verified.json` | Retail GTA VI bytecode uses direct 32-bit handler offsets (`[0x0E5462E0] + u32`); no runtime hash table exists in `eboot.bin`. Naming more of the 6,828 handlers directly unlocks more gameplay/mission natives. |
+| **No-compiler Drop-In Scripting** | SHVDN / Lua | **Implemented & host-tested** (`vice_script_vm.g6mod` + `loader/src/g6_script.c`, 4 concurrent `.g6s` scripts, pending full PS5 run) | Plain-text `.g6s` files in `/data/gta6_mods/scripts/` (or pushed via `gta6_push.py script`) compile to verified G6SC v1 bytecode with zero C compiler required. |
+| **OpenIV / LML `mods/` File Override** | `OpenIV.asi` / LML VFS | **Tier-1 loose-file mount helper ready** (`handling.h`: `0x008D3CA0` / `0x083FD890`, static-verified); **Tier-2 RPF9/APR streaming not available** | RAGE 9's `Mount` natively stacks `fiDeviceRelative` (`0x0A34BCA0`) over `common:/` with `sceKernelStat` fallthrough from `/download0/` with zero code hook; boot-time data & `RPF9`/APR streaming remain larger community projects. |
+
+---
+
+## Verified Next Steps
+
+1. **Full Live PS5 Verification Pass** using [`docs/PS5_TEST_CHECKLIST.md`](PS5_TEST_CHECKLIST.md) (V#-preserved custom 3D HL2 Gravity Gun draw, `vice_playground` sliders/fiber mission, `vice_tuner` handling live edit & restore, `vice_script_vm` `.g6s` hot-push).
+2. **Community Native Naming Sprint** on the 6,828 dumped handlers (`ADD_BLIP_FOR_COORD`, `ADD_BLIP_FOR_ENTITY`, `SET_ENTITY_INVINCIBLE`, `TASK_GO_TO_COORD`, `CLEAR_AREA`) to expand custom mission & trainer capabilities.
+3. **Experimental Tier-1 Loose-File Mount (`0x008D3CA0`)** live test from `/download0/g6mods/common`.

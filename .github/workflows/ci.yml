@@ -1,0 +1,39 @@
+name: ML6 CI
+
+# Host checks only: headers, databases, Python tools and generated docs on Linux.
+# PS5 binaries (loader, Hub, probe, .g6mod plugins) need ps5-payload-sdk. They are NOT built or
+# run here, and tests/test_sdk.py skips its binary gate. A green run says nothing about a PS5.
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    name: Host checks (Python ${{ matrix.python }}, no PS5 build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: [ "3.9", "3.x" ] # 3.9 is the documented minimum
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Show tool versions
+        run: |
+          python3 --version
+          clang --version
+          gcc --version
+      - name: Check Python syntax
+        run: python3 -m compileall -q tools tests
+      - name: Run host test suite
+        run: python3 tests/test_sdk.py
+      - name: Check that generated docs are current
+        run: python3 tools/gta6_docgen.py --check

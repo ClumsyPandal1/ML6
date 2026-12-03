@@ -1,0 +1,2055 @@
+{
+  "title_id": "PPSA38500",
+  "version": "01.002.001",
+  "metadata": {
+    "names": "Native names are behavioral estimates from disassembly. The native hash function is unknown, so no name is proved by hash.",
+    "live_tested": "true only where the native was run on a PS5 (FW 11.60) and its effect observed: Type 1 toast post/clear/dismiss through the Hub, and the natives called by the standalone money-spread payload. false means static disassembly only.",
+    "warning": "Do not call directly: the native binds a RAGE script promise.",
+    "caution": "Safe only under the stated precondition (found by static audit; not reproduced on a PS5).",
+    "coverage": "186 documented behavioral entries out of 6,828 dumped handlers (natives_ppsa38500_01002001.json)."
+  },
+  "calling_convention": {
+    "ctx_reg": "rdi",
+    "ctx_layout": "{ void *args @ +0x00; void *ret @ +0x08; int32_t argc @ +0x10 }",
+    "handle_size_bytes": 16,
+    "vec3_slot_bytes": 16,
+    "angles_unit": "radians",
+    "anim_blend_unit": "seconds",
+    "script_mutex_rva": "0x0e6b6f10"
+  },
+  "natives": [
+    {
+      "name": "PLAYER_PED_ID",
+      "rva": "0x06c7c1d0",
+      "hash": "0x6471f11ff69d8a77",
+      "category": "player",
+      "args": "none",
+      "ret": "handle16",
+      "live_tested": true
+    },
+    {
+      "name": "GET_PLAYER_PED",
+      "rva": "0x06c7c270",
+      "hash": "0x2dfe46c8d8a0daa1",
+      "category": "player",
+      "args": "i32 playerIdx (0 or 0xFF)",
+      "ret": "handle16",
+      "live_tested": false
+    },
+    {
+      "name": "GET_TARGET_ENTITY",
+      "rva": "0x06c83f00",
+      "hash": "0xf4f4e615d069188d",
+      "category": "player",
+      "args": "u64[2] zero",
+      "ret": "handle16",
+      "live_tested": true
+    },
+    {
+      "name": "GET_INTERACT_TARGET",
+      "rva": "0x06c87290",
+      "hash": "0xc60b3730990c83e4",
+      "category": "player",
+      "args": "{ u64 idx; handle16 *out }",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "REQUEST_MODEL",
+      "rva": "0x06cd1e10",
+      "category": "streaming",
+      "args": "u64 murmur64_model",
+      "ret": "void",
+      "live_tested": true,
+      "note": "The request is owned by whichever script ticked that frame."
+    },
+    {
+      "name": "HAS_MODEL_LOADED",
+      "rva": "0x06cd2b10",
+      "category": "streaming",
+      "args": "u64 murmur64_model",
+      "ret": "bool",
+      "live_tested": true
+    },
+    {
+      "name": "REQUEST_ANIM_DICT",
+      "rva": "0x06cd12e0",
+      "hash": "0xcde06b4b579d5d52",
+      "category": "streaming",
+      "args": "u32 joaat_dict",
+      "ret": "void",
+      "live_tested": true,
+      "note": "The request is owned by whichever script ticked that frame."
+    },
+    {
+      "name": "HAS_ANIM_DICT_LOADED",
+      "rva": "0x06cd1940",
+      "hash": "0xff64bf35d8009017",
+      "category": "streaming",
+      "args": "u32 joaat_dict",
+      "ret": "bool",
+      "live_tested": true
+    },
+    {
+      "name": "GET_ENTITY_COORDS",
+      "rva": "0x06b5d2e0",
+      "hash": "0x6c660bb25792a0f9",
+      "category": "entity",
+      "args": "handle16 ent, i32 flag",
+      "ret": "vec16 (16B buffer required!)",
+      "live_tested": false
+    },
+    {
+      "name": "SET_ENTITY_COORDS",
+      "rva": "0x06b5e540",
+      "category": "entity",
+      "args": "handle16 ent, vec16 pos, i32 a,b,c,d, f32 f (z<=-200 snaps to ground)",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "SET_ENTITY_COORDS_AND_HEADING",
+      "rva": "0x06b6c720",
+      "hash": "0x41ed1695dfc41002",
+      "category": "entity",
+      "args": "handle16 ent, vec16 pos, f32 rad, i32 a,b, f32 f",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "GET_ENTITY_HEADING",
+      "rva": "0x06b5eaf0",
+      "hash": "0x91d0aaf83dcf226a",
+      "category": "entity",
+      "args": "handle16 ent",
+      "ret": "f32 radians",
+      "live_tested": false
+    },
+    {
+      "name": "SET_ENTITY_HEADING",
+      "rva": "0x06b5fa60",
+      "hash": "0xba3b9ae430d463f9",
+      "category": "entity",
+      "args": "handle16 ent, f32 rad",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "GET_ENTITY_ROTATION",
+      "rva": "0x06b60530",
+      "hash": "0x3cd34b701f635079",
+      "category": "entity",
+      "args": "handle16 ent, i32 order",
+      "ret": "vec16 (16B!)",
+      "live_tested": false
+    },
+    {
+      "name": "GET_GROUND_Z_FOR_3D_COORD",
+      "rva": "0x06bcfe30",
+      "hash": "0x9ce61954d5d63565",
+      "category": "world",
+      "args": "vec16 pos, f32 *outZ, vec16 *outNorm",
+      "ret": "bool hit",
+      "live_tested": false
+    },
+    {
+      "name": "GET_CLOSEST_OBJECT_OF_TYPE",
+      "rva": "0x06c19a60",
+      "hash": "0xb6c9bc961ebc05dd",
+      "category": "object",
+      "args": "0x30 B: vec16 pos@0x00, f32 radius@0x10, u64 model@0x18, u64 (not read)@0x20, i32 (unused)@0x28",
+      "ret": "handle16",
+      "live_tested": true,
+      "caution": "Hard-codes exclude-mission-entities=1 (0x06e2d080 rejects any entity with (ent+0xCC & 0x3FFFFF) != 0x3FFFFF), so it never returns script-spawned / create_object_raw objects; scan G6_POOL_OBJECT_RVA via g6_pool_for_each() instead."
+    },
+    {
+      "name": "ATTACH_ENTITY_TO_ENTITY",
+      "rva": "0x06b63bb0",
+      "hash": "0x54f86920946442c7",
+      "category": "entity",
+      "args": "g6_attach_args_t (0x70 B, rot in radians!)",
+      "ret": "void",
+      "live_tested": true
+    },
+    {
+      "name": "DETACH_ENTITY",
+      "rva": "0x06b5b310",
+      "hash": "0x4071352c9b321629",
+      "category": "entity",
+      "args": "handle16 ent, u64 dyn, u64 col",
+      "ret": "void",
+      "live_tested": true
+    },
+    {
+      "name": "DELETE_ENTITY",
+      "rva": "0x06b6ca10",
+      "hash": "0x18df83e9a16b15f6",
+      "category": "entity",
+      "args": "handle16 ent",
+      "ret": "void",
+      "live_tested": true,
+      "caution": "Not unconditional: it matches the running script's id against a table and does nothing if that id is absent (0x06B6CA63..0x06B6CA95)."
+    },
+    {
+      "name": "APPLY_FORCE_TO_ENTITY",
+      "rva": "0x06b61e40",
+      "hash": "0xccc0f63b0ea170a2",
+      "category": "physics",
+      "args": "handle16 ent, i32 forceType (1=velocity impulse), vec4 force, vec4 offset, i32 bone, bool isDirRel, bool ignoreUp, bool isMassIndep, bool isHighDetail, bool scaleByTime",
+      "ret": "void",
+      "live_tested": true,
+      "note": "Live-verified flag combo on PS5 FW 11.60: bone=0, isDirRel=0, ignoreUp=0, isMassIndep=1, isHighDetail=0, scaleByTime=1."
+    },
+    {
+      "name": "GET_PED_BONE_INDEX",
+      "rva": "0x06c3c5b0",
+      "hash": "0x41a551cec0bd72f7",
+      "category": "ped",
+      "args": "handle16 ped, u32 boneJoaat",
+      "ret": "i32 boneIdx",
+      "live_tested": true
+    },
+    {
+      "name": "TASK_SCRIPTED_ANIMATION",
+      "rva": "0x06d3e140",
+      "hash": "0xb818030e885e113a",
+      "category": "anim",
+      "args": "handle16 ped, g6_scripted_anim_params_t* (0x90 B)",
+      "ret": "void",
+      "live_tested": true
+    },
+    {
+      "name": "STOP_ANIM_TASK",
+      "rva": "0x06d1d1c0",
+      "hash": "0x2bf15ff56800c95e",
+      "category": "anim",
+      "args": "handle16 ped, u32 dict, u32 clip, f32 blendOut",
+      "ret": "void",
+      "live_tested": true
+    },
+    {
+      "name": "IS_ENTITY_PLAYING_ANIM",
+      "rva": "0x06b63630",
+      "category": "anim",
+      "args": "handle16 ent, u32 dict, u32 clip, u64 flag=1",
+      "ret": "bool",
+      "live_tested": true
+    },
+    {
+      "name": "GET_ENTITY_ANIM_CURRENT_TIME",
+      "rva": "0x06b6b990",
+      "hash": "0x61d7758c9d8adfc7",
+      "category": "anim",
+      "args": "handle16 ent, u32 dict, u32 clip, u64 flag=1",
+      "ret": "f32 phase 0..1",
+      "live_tested": true
+    },
+    {
+      "name": "TASK_COMBAT_PED",
+      "rva": "0x06d1bf30",
+      "hash": "0xf8453b7b0e991b7b",
+      "category": "task",
+      "args": "handle16 ped, handle16 target, u64[4] {0,16,-1,0}",
+      "ret": "void",
+      "live_tested": true,
+      "caution": "A null ped handle is not harmless: if a task sequence is open, 0x030584D0 appends the task to it. Check the ped first."
+    },
+    {
+      "name": "CLEAR_PED_TASKS",
+      "rva": "0x06d2f5c0",
+      "hash": "0x06df28f8e8931309",
+      "category": "task",
+      "args": "handle16 ped",
+      "ret": "void",
+      "live_tested": true
+    },
+    {
+      "name": "SET_FIRST_PERSON_MODE",
+      "rva": "0x06b189b0",
+      "category": "camera",
+      "args": "i32 enable (1=FP, 0=TP preserving exact TP zoom)",
+      "ret": "void",
+      "live_tested": false,
+      "caution": "Needs the camera metadata map (0x0D827360) loaded with key 0x2B95EA5E; a failed lookup leaves index 0xFFFFFFFF, which is then used for an out-of-bounds read."
+    },
+    {
+      "name": "IS_FIRST_PERSON_MODE_ACTIVE",
+      "rva": "0x06b1d160",
+      "category": "camera",
+      "args": "none",
+      "ret": "bool",
+      "live_tested": false,
+      "caution": "Needs the camera metadata map (0x0D827360) loaded with key 0x2B95EA5E; a failed lookup leaves index 0xFFFFFFFF, which is then used for an out-of-bounds read."
+    },
+    {
+      "name": "FORCE_FIRST_PERSON_CAMERA",
+      "rva": "0x06b1bd30",
+      "category": "camera",
+      "args": "i32 enable, f32 param",
+      "ret": "void",
+      "live_tested": false,
+      "caution": "Needs the camera metadata map (0x0D827360) loaded with key 0x2B95EA5E; a failed lookup leaves index 0xFFFFFFFF, which is then used for an out-of-bounds read. Same lookup; the rest of this native was not fully traced."
+    },
+    {
+      "name": "IS_WAYPOINT_ACTIVE",
+      "rva": "0x06d15650",
+      "category": "waypoint",
+      "args": "none",
+      "ret": "bool",
+      "live_tested": false,
+      "caution": "Reads [0x0AFAB588]+0x2E without a NULL test. Call only with Story Mode loaded."
+    },
+    {
+      "name": "GET_WAYPOINT_COORDS",
+      "rva": "0x06d16cb0",
+      "hash": "0x3c0878c4d64cf2f8",
+      "category": "waypoint",
+      "args": "none",
+      "ret": "vec16 (16B!)",
+      "live_tested": false
+    },
+    {
+      "name": "GET_BLIP_COORDS",
+      "rva": "0x06d147a0",
+      "hash": "0x684259fcdfe3ce68",
+      "category": "waypoint",
+      "args": "i32 blipHandle",
+      "ret": "vec16 (16B!)",
+      "live_tested": false
+    },
+    {
+      "name": "SET_NEW_WAYPOINT",
+      "rva": "0x06d165a0",
+      "hash": "0x43d5f41aed047ff0",
+      "category": "waypoint",
+      "args": "f32 x, f32 y, f32 z, u16 unk (each in its own 8-byte slot: +0, +8, +16, +24)",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "CLEAR_WAYPOINT",
+      "rva": "0x06d14c30",
+      "category": "waypoint",
+      "args": "none",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "SET_TIME_SCALE",
+      "rva": "0x06bc4840",
+      "category": "time",
+      "args": "f32 scale (writes 0x0abab484 -> eff 0x0abab478)",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "GET_GAME_TIMER",
+      "rva": "0x06bca550",
+      "category": "time",
+      "args": "none",
+      "ret": "i32 non-scaled ms",
+      "live_tested": false
+    },
+    {
+      "name": "ADVANCE_CLOCK_TIME_TO",
+      "rva": "0x06b14f50",
+      "category": "clock",
+      "args": "i32 hour, i32 min, i32 sec (advances the day if the time is earlier)",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "ADD_TO_CLOCK_TIME",
+      "rva": "0x06b148f0",
+      "category": "clock",
+      "args": "i32 h, i32 m, i32 s",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "SET_CLOCK_DATE",
+      "rva": "0x06b14350",
+      "category": "clock",
+      "args": "i32 day (1..31), i32 month (0..11), i32 year",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "GET_CLOCK_HOURS",
+      "rva": "0x06b14800",
+      "category": "clock",
+      "args": "none",
+      "ret": "i32",
+      "live_tested": false
+    },
+    {
+      "name": "GET_CLOCK_MONTH",
+      "rva": "0x06b14850",
+      "category": "clock",
+      "args": "none",
+      "ret": "i32",
+      "live_tested": false
+    },
+    {
+      "name": "PLAY_PED_AMBIENT_SPEECH_NATIVE",
+      "rva": "0x06acc610",
+      "hash": "0x9c643b9a8d1b2e3b",
+      "category": "audio",
+      "args": "handle16 ped, g6_speech_params_t* (0x50 B)",
+      "ret": "i32",
+      "live_tested": false,
+      "note": "Name unconfirmed. Disassembly shows a 16-byte handle plus a params pointer, returning i32; no speech arguments could be recovered from direct callers because there are none."
+    },
+    {
+      "name": "UI_TOAST_POST_TYPE_1",
+      "rva": "0x06d53a10",
+      "hash": "0xe03ed5f3cf89be78",
+      "category": "ui",
+      "args": "toast_obj* (ch=1, type=0x4ef5fd08, parent=0xb6f1fdc2; persistent only when duration == -1.0f)",
+      "ret": "u32 handle",
+      "live_tested": true
+    },
+    {
+      "name": "UI_TOAST_POST_TYPE_3",
+      "rva": "0x06d54760",
+      "hash": "0x4d217eb6e757ea26",
+      "category": "ui",
+      "args": "toast_obj* (ch=3 help banner)",
+      "ret": "u32 handle",
+      "live_tested": false
+    },
+    {
+      "name": "UI_TOAST_CLEAR_CHANNEL",
+      "rva": "0x06d52620",
+      "hash": "0xd462aaf772414bfb",
+      "category": "ui",
+      "args": "i32 channel",
+      "ret": "void",
+      "live_tested": true
+    },
+    {
+      "name": "UI_TOAST_DISMISS_HANDLE",
+      "rva": "0x06d52730",
+      "category": "ui",
+      "args": "i32 channel, u32 handle",
+      "ret": "void",
+      "live_tested": true
+    },
+    {
+      "name": "UI_TOAST_GET_STATE",
+      "rva": "0x06d52820",
+      "category": "ui",
+      "args": "i32 channel, u32 handle",
+      "ret": "i32",
+      "live_tested": false
+    },
+    {
+      "name": "GET_VEHICLE_PED_IS_IN",
+      "rva": "0x06aeeb50",
+      "hash": "0xe5d157829f6b52fe",
+      "category": "vehicle",
+      "args": "handle16 ped, i32 includeLast",
+      "ret": "handle16 veh",
+      "live_tested": false
+    },
+    {
+      "name": "IS_PED_ON_FOOT",
+      "rva": "0x06c35ed0",
+      "hash": "0x4c80a64dfe011982",
+      "category": "ped",
+      "args": "handle16 ped",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "CREATE_VEHICLE",
+      "rva": "0x06d98bf0",
+      "hash": "0xe964952958def7b3",
+      "category": "vehicle",
+      "args": "g6_create_vehicle_args_t (0x70 B; heading in radians; prom_arg1 @ +0x68 must be a valid script promise callback)",
+      "ret": "requestId",
+      "live_tested": false,
+      "direct_call_safe": false,
+      "warning": "Do NOT call CREATE_VEHICLE (0x06D98BF0) directly with prom_arg1 = 0: requires a RAGE script promise (call 0x032db970 at +0x7d) and crashes inside 0x032dc110. Use g6_create_vehicle() / g6_create_vehicle_raw() which call direct engine helper 0x06DDD370 instead (live-tested on PS5 via vehicle_spawner.g6mod)."
+    },
+    {
+      "name": "SET_VEHICLE_ENGINE_ON",
+      "rva": "0x06d9abf0",
+      "hash": "0x3465d18749b305eb",
+      "category": "vehicle",
+      "args": "handle16 veh, bool on, bool instant, ...",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "GIVE_WEAPON_TO_PED",
+      "rva": "0x06d860f0",
+      "hash": "0xf6b90b9a3b4f8493",
+      "category": "weapon",
+      "args": "handle16 ped, packed struct (hash@+0x20, ammo_mode@+0x28, ammo@+0x2c)",
+      "ret": "async req",
+      "live_tested": false,
+      "direct_call_safe": false,
+      "warning": "Constructs a RAGE script promise (call 0x032db970 at 0x06d866e1). Use g6_give_weapon_direct() in weapons.h which calls promise-free AddWeaponToInventory (0x03914BF0) instead."
+    },
+    {
+      "name": "GET_CURRENT_PED_WEAPON",
+      "rva": "0x06d7d7e0",
+      "hash": "0x465fe2abc5781bb4",
+      "category": "weapon",
+      "args": "handle16 ped, u32 *outHash, i32 slot, i32 useTarget",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "GET_SELECTED_PED_WEAPON",
+      "rva": "0x06d7f860",
+      "hash": "0xa8fed2547bda3a0f",
+      "category": "weapon",
+      "args": "handle16 ped",
+      "ret": "u32 weaponHash",
+      "live_tested": false
+    },
+    {
+      "name": "SET_CURRENT_PED_WEAPON",
+      "rva": "0x06d7ebc0",
+      "hash": "0xab6883f352096d4d",
+      "category": "weapon",
+      "args": "handle16 ped, u32 hash, bool equipNow, i32 slot, ...",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "HAS_PED_GOT_WEAPON",
+      "rva": "0x06d7e830",
+      "hash": "0x2bd74aad0d65e791",
+      "category": "weapon",
+      "args": "handle16 ped, u32 weaponHash",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "SET_PED_INFINITE_AMMO_CLIP",
+      "rva": "0x06d83800",
+      "hash": "0x494358be0455e1f9",
+      "category": "weapon",
+      "args": "handle16 ped, bool enable",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "SET_PED_LOADOUT",
+      "rva": "0x06d7a0b0",
+      "hash": "0x338da2fb7665fb50",
+      "category": "weapon",
+      "args": "handle16 ped, u32 loadoutHash, ...",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "LAW_SET_WANTED_LEVEL",
+      "rva": "0x06bbbea0",
+      "hash": "0x11dc91e6d75b42d3",
+      "category": "wanted",
+      "args": "i32 stars (0..6; 0 clears!)",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "LAW_GET_WANTED_LEVEL",
+      "rva": "0x06bbbb20",
+      "hash": "0x1d4867b52fb3052e",
+      "category": "wanted",
+      "args": "none",
+      "ret": "i32 stars (0..6)",
+      "live_tested": false
+    },
+    {
+      "name": "LAW_SET_WANTED_SCORE",
+      "rva": "0x06bbbf00",
+      "hash": "0xea51341d15921f32",
+      "category": "wanted",
+      "args": "i32 score",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "SET_ENTITY_HEALTH",
+      "rva": "0x06b5e690",
+      "hash": "0x742054ea53d89812",
+      "category": "entity",
+      "args": "handle16 ent, i32 hp, handle16 instigator, i32 p3, p4",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "GET_ENTITY_HEALTH",
+      "rva": "0x06b5d3f0",
+      "hash": "0x158c3f087dc97878",
+      "category": "entity",
+      "args": "handle16 ent",
+      "ret": "i32",
+      "live_tested": false
+    },
+    {
+      "name": "GET_ENTITY_MAX_HEALTH",
+      "rva": "0x06b62670",
+      "hash": "0x92e8f3c3ea28a89f",
+      "category": "entity",
+      "args": "handle16 ent",
+      "ret": "i32",
+      "live_tested": false
+    },
+    {
+      "name": "GET_PED_MAX_HEALTH",
+      "rva": "0x06c3c8e0",
+      "hash": "0x17cdb10cb8ff5be9",
+      "category": "ped",
+      "args": "handle16 ped",
+      "ret": "i32",
+      "live_tested": false
+    },
+    {
+      "name": "IS_ENTITY_DEAD",
+      "rva": "0x06b68e40",
+      "hash": "0x3c9102249e6ebdf6",
+      "category": "entity",
+      "args": "handle16 ent",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "SET_ENTITY_VELOCITY",
+      "rva": "0x06b61490",
+      "hash": "0x91692e90e3664484",
+      "category": "physics",
+      "args": "handle16 ent, vec16 vel",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "GET_ENTITY_FORWARD_VECTOR",
+      "rva": "0x06b67370",
+      "hash": "0xa44f6468dbed263f",
+      "category": "entity",
+      "args": "handle16 ent",
+      "ret": "vec16 (16B!)",
+      "live_tested": false
+    },
+    {
+      "name": "SET_ENTITY_COORDS_NO_OFFSET",
+      "rva": "0x06b69ae0",
+      "hash": "0x53e25c7adc65ccae",
+      "category": "entity",
+      "args": "handle16 ent, vec16 pos, i32 x,y,z, f32 p",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "SET_ENTITY_FLAG_BIT11",
+      "rva": "0x06b71ba0",
+      "hash": "0x2203b2465619270d",
+      "category": "entity",
+      "args": "handle16 ent, bool toggle ([ent+0xEC] bit 11 invincible cand)",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "GET_TIME_SCALE",
+      "rva": "0x06bca740",
+      "hash": "0xac6fa54338a21472",
+      "category": "time",
+      "args": "none",
+      "ret": "f32",
+      "live_tested": false
+    },
+    {
+      "name": "GET_FRAME_TIME",
+      "rva": "0x06bc4550",
+      "hash": "0xeb31c3c7a18dfdd6",
+      "category": "time",
+      "args": "none",
+      "ret": "f32 seconds",
+      "live_tested": false
+    },
+    {
+      "name": "GET_FRAME_COUNT",
+      "rva": "0x06bc4a40",
+      "hash": "0x030eff3e882056a7",
+      "category": "time",
+      "args": "none",
+      "ret": "i32",
+      "live_tested": false
+    },
+    {
+      "name": "SET_CLOCK_TIME",
+      "rva": "0x06b144d0",
+      "hash": "0x04d21127c5ad3a60",
+      "category": "clock",
+      "args": "i32 h, i32 m, i32 s, i32 bTransition=0 (instant)",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "GET_CLOCK_MINUTES",
+      "rva": "0x06b14e10",
+      "hash": "0x47dc2440b1e9ddce",
+      "category": "clock",
+      "args": "none",
+      "ret": "i32",
+      "live_tested": false
+    },
+    {
+      "name": "GET_CLOCK_SECONDS",
+      "rva": "0x06b14e60",
+      "hash": "0x9d4a0f7f49efe541",
+      "category": "clock",
+      "args": "none",
+      "ret": "i32",
+      "live_tested": false
+    },
+    {
+      "name": "IS_CLOCK_PAUSED",
+      "rva": "0x06b148a0",
+      "category": "clock",
+      "args": "none",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "SET_WEATHER_TYPE",
+      "rva": "0x06bc52e0",
+      "hash": "0x01f6a4a5a6e8b0e5",
+      "category": "weather",
+      "args": "u32 weatherJoaat@0x00, i32 p1@0x08, p2@0x10, bTrans@0x18, f32 seconds@0x20, i32 p5,p6. Instant set needs p1=p2=1; a transition needs bTrans=1 and seconds > 0; otherwise the call writes nothing",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "SET_WEATHER_TYPE_OVERTIME_PERSIST",
+      "rva": "0x06bce180",
+      "hash": "0xb271e5bc174bba1f",
+      "category": "weather",
+      "args": "u32 weatherJoaat, f32 time, f32 p2",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "SET_WEATHER_TYPE_TRANSITION",
+      "rva": "0x06bc57e0",
+      "hash": "0x5e2192a205c1c357",
+      "category": "weather",
+      "args": "u32 h1, u32 h2, f32 interp, i32 enabled",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "GET_PREV_WEATHER_TYPE_HASH_NAME",
+      "rva": "0x06bc7f00",
+      "hash": "0x4358cd16b414bd51",
+      "category": "weather",
+      "args": "none",
+      "ret": "u32",
+      "live_tested": false,
+      "caution": "Reads [0x0D796A38] without a NULL test. Call only with Story Mode loaded."
+    },
+    {
+      "name": "GET_NEXT_WEATHER_TYPE_HASH_NAME",
+      "rva": "0x06bc7ea0",
+      "hash": "0x09d5557caefde2c9",
+      "category": "weather",
+      "args": "none",
+      "ret": "u32",
+      "live_tested": false,
+      "caution": "Reads [0x0D796A38] without a NULL test. Call only with Story Mode loaded."
+    },
+    {
+      "name": "SET_VEHICLE_FORWARD_SPEED",
+      "rva": "0x06da6830",
+      "hash": "0x60ed09180606d50b",
+      "category": "vehicle",
+      "args": "handle16 veh, f32 speed, i32 flag=0",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "SET_VEHICLE_DEFORMATION_FIXED",
+      "rva": "0x06d9a4c0",
+      "hash": "0x0fd5071a3b9fcf98",
+      "category": "vehicle",
+      "args": "handle16 veh",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "GET_VEHICLE_PED_IS_USING",
+      "rva": "0x06c387d0",
+      "hash": "0x6042cbd2ab795862",
+      "category": "vehicle",
+      "args": "handle16 ped",
+      "ret": "handle16 veh",
+      "live_tested": false
+    },
+    {
+      "name": "GET_VEHICLE_PED_IS_ENTERING",
+      "rva": "0x06c38dd0",
+      "hash": "0x93e1fb3064ed723c",
+      "category": "vehicle",
+      "args": "handle16 ped",
+      "ret": "handle16 veh",
+      "live_tested": false
+    },
+    {
+      "name": "GET_PED_LAST_VEHICLE",
+      "rva": "0x06c3a890",
+      "hash": "0x1baf6545a8d34cfd",
+      "category": "vehicle",
+      "args": "handle16 ped",
+      "ret": "handle16 veh",
+      "live_tested": false
+    },
+    {
+      "name": "GET_PLAYERS_LAST_VEHICLE",
+      "rva": "0x06d9f040",
+      "hash": "0x4696a1e656b0c1f5",
+      "category": "vehicle",
+      "args": "none",
+      "ret": "handle16 veh",
+      "live_tested": false
+    },
+    {
+      "name": "SHAKE_GAMEPLAY_CAM",
+      "rva": "0x06b1a130",
+      "hash": "0xafadfad6264ce4b9",
+      "category": "camera",
+      "args": "u32 shakeJoaat, f32 amplitude",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "SHAKE_SCRIPT_CAM",
+      "rva": "0x06b1aac0",
+      "hash": "0x3ae90dd31506f196",
+      "category": "camera",
+      "args": "u32 shakeJoaat, f32 amplitude",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "SET_PAD_SHAKE",
+      "rva": "0x06c2f3b0",
+      "hash": "0xeca72f2ab74c7793",
+      "category": "pad",
+      "args": "i32 padIdx=0, i32 durationMs, i32 freq (0..256)",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "TASK_TURN_PED_TO_FACE_ENTITY",
+      "rva": "0x06d2dbc0",
+      "hash": "0xe43164f7a0dd6d91",
+      "category": "task",
+      "args": "handle16 ped, handle16 target, i32 durationMs",
+      "ret": "void",
+      "live_tested": false,
+      "caution": "A null ped handle is not harmless: if a task sequence is open, 0x030584D0 appends the task to it. Check the ped first."
+    },
+    {
+      "name": "TASK_LOOK_AT_ENTITY",
+      "rva": "0x06d3c3f0",
+      "hash": "0xce08ad99dbe913d0",
+      "category": "task",
+      "args": "handle16 ped, handle16 target, i32 durMs, i32 flags, i32 prio",
+      "ret": "void",
+      "live_tested": false,
+      "caution": "A null ped handle is not harmless: if a task sequence is open, 0x030584D0 appends the task to it. Check the ped first."
+    },
+    {
+      "name": "TASK_LOOK_AT_COORD",
+      "rva": "0x06d39ba0",
+      "hash": "0xf3b516b4becdc0b1",
+      "category": "task",
+      "args": "handle16 ped, vec16 coord, i32 durMs, i32 flags, i32 prio",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "TASK_HANDS_UP",
+      "rva": "0x06d1cbf0",
+      "hash": "0x865806ef0d154ce6",
+      "category": "task",
+      "args": "handle16 ped, i32 durMs (-1=inf), handle16 facePed, i32 tFace, i32 flags",
+      "ret": "void",
+      "live_tested": false,
+      "caution": "A null ped handle is not harmless: if a task sequence is open, 0x030584D0 appends the task to it. Check the ped first."
+    },
+    {
+      "name": "TASK_SMART_FLEE_COORD",
+      "rva": "0x06d3ee10",
+      "hash": "0x9991d4f1cdd40215",
+      "category": "task",
+      "args": "handle16 ped, vec16 coord, f32 safeDist, i32 fleeMs, ...",
+      "ret": "void",
+      "live_tested": false,
+      "caution": "A null ped handle is not harmless: if a task sequence is open, 0x030584D0 appends the task to it. Check the ped first."
+    },
+    {
+      "name": "GET_PED_INFINITE_AMMO_CLIP",
+      "rva": "0x06d825b0",
+      "hash": "0xa4b340bdb0255de6",
+      "category": "weapon",
+      "args": "handle16 ped",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "SET_PED_INFINITE_AMMO",
+      "rva": "0x06d7cbc0",
+      "hash": "0xb97496400434a90c",
+      "category": "weapon",
+      "args": "handle16 ped, i32 toggle (all ammo types)",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "GET_PED_INFINITE_AMMO",
+      "rva": "0x06d7c2e0",
+      "hash": "0xba8d5afa8221d032",
+      "category": "weapon",
+      "args": "handle16 ped",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "IS_ENTITY_A_PED",
+      "rva": "0x06b5b4f0",
+      "hash": "0xd225b15a307e896e",
+      "category": "entity",
+      "args": "handle16 ent",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "IS_ENTITY_A_VEHICLE",
+      "rva": "0x06b5edb0",
+      "hash": "0xa03313b33c26950b",
+      "category": "entity",
+      "args": "handle16 ent",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "IS_ENTITY_AN_OBJECT",
+      "rva": "0x06b5ee70",
+      "hash": "0x5c8a0210f5d85ab9",
+      "category": "entity",
+      "args": "handle16 ent",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "GET_ENTITY_TYPE",
+      "rva": "0x06b5ba70",
+      "hash": "0x5b994b1f68096953",
+      "category": "entity",
+      "args": "handle16 ent",
+      "ret": "i32 (2=veh, 3=ped, 4=obj)",
+      "live_tested": false
+    },
+    {
+      "name": "GET_ENTITY_HEIGHT_ABOVE_GROUND",
+      "rva": "0x06b6cd60",
+      "hash": "0x5f709c16f2c4a451",
+      "category": "entity",
+      "args": "handle16 ent, i32 flag",
+      "ret": "f32",
+      "live_tested": false
+    },
+    {
+      "name": "UI_TOAST_POST_TYPE_0",
+      "rva": "0x06d53640",
+      "hash": "0xc3d88b09fdb62e69",
+      "category": "ui",
+      "args": "toast_obj* (type 0; layout not documented)",
+      "ret": "u32 handle",
+      "live_tested": false
+    },
+    {
+      "name": "UI_TOAST_POST_TYPE_2",
+      "rva": "0x06d54c10",
+      "hash": "0x9e6d7dba958a3325",
+      "category": "ui",
+      "args": "toast_obj* (type 2; layout not documented)",
+      "ret": "u32 handle",
+      "live_tested": false
+    },
+    {
+      "name": "GET_INVENTORY_ID",
+      "rva": "0x06be1040",
+      "hash": "0x5c09919cec2dcb5d",
+      "category": "inventory",
+      "args": "handle16 ped",
+      "ret": "i64 invId or -1",
+      "live_tested": false
+    },
+    {
+      "name": "REMOVE_WEAPON_BY_GUID",
+      "rva": "0x06d7c6b0",
+      "hash": "0x3785b81de362c478",
+      "category": "inventory",
+      "args": "i32 invId, u32[4] *guid",
+      "ret": "i32",
+      "live_tested": false
+    },
+    {
+      "name": "REMOVE_ALL_PED_AMMO",
+      "rva": "0x06d7a600",
+      "hash": "0x14344debe47c3f21",
+      "category": "inventory",
+      "args": "handle16 ped",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "SET_PED_AMMO_BY_TYPE",
+      "rva": "0x06d7a720",
+      "hash": "0xee189281a02e1e0f",
+      "category": "inventory",
+      "args": "handle16 ped, u32 ammoHash, i32 amount, u32 reason",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "GET_CURRENT_PED_WEAPON_ENTITY",
+      "rva": "0x06d8d560",
+      "hash": "0x650f4a03c4c6f56c",
+      "category": "weapon",
+      "args": "handle16 ped, i32 attachSlot (0=primary hand, 1=off-hand)",
+      "ret": "handle16",
+      "live_tested": true
+    },
+    {
+      "name": "GET_OTHER_PROTAGONIST",
+      "rva": "0x06c7c390",
+      "hash": "0xda47d31e9be29968",
+      "category": "duo",
+      "args": "none",
+      "ret": "handle16 partner ped",
+      "live_tested": false,
+      "caution": "Reads [0x0DCEC720]+0x20 without a NULL test. Call only with Story Mode loaded."
+    },
+    {
+      "name": "GET_CHARACTER_HASH",
+      "rva": "0x06caf400",
+      "hash": "0x2169896e21509c68",
+      "category": "duo",
+      "args": "handle16 ped",
+      "ret": "u32 (Jason 0x257E5BAC, Lucia 0x2FE5AF54) or 0",
+      "live_tested": false,
+      "caution": "Needs a non-NULL duo manager: 0x01642400 reads [0x0C31F340]+0x148 with no NULL test."
+    },
+    {
+      "name": "GET_DUO_FLAG",
+      "rva": "0x06c7c4f0",
+      "category": "duo",
+      "args": "none",
+      "ret": "u8",
+      "live_tested": false
+    },
+    {
+      "name": "APPLY_DUO_EVENT",
+      "rva": "0x06cade50",
+      "hash": "0x47843b2f01e68d8c",
+      "category": "duo",
+      "args": "u32 eventHash, i32 delta",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "APPLY_DUO_EVENT_2",
+      "rva": "0x06caea90",
+      "hash": "0x7242767019b55a14",
+      "category": "duo",
+      "args": "u32 eventHash",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "CLEAR_DUO_METER_MIN",
+      "rva": "0x06caf360",
+      "category": "duo",
+      "args": "none",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "IS_PED_IN_GROUP",
+      "rva": "0x06c33c50",
+      "hash": "0xb35bdc5ed8786cf9",
+      "category": "group",
+      "args": "handle16 ped",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "ARE_PEDS_IN_SAME_GROUP",
+      "rva": "0x06c33f00",
+      "hash": "0xab7822dc01a10f2d",
+      "category": "group",
+      "args": "handle16 a, handle16 b",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "UI_PROMPT_REG_BEGIN",
+      "rva": "0x06c8d920",
+      "hash": "0xa5ae6be6fb06821b",
+      "category": "uiprompt",
+      "args": "none",
+      "ret": "i32 handle",
+      "live_tested": false,
+      "caution": "Needs a running RAGE script with a valid script handler: the handler lookup 0x028D14D0 can return NULL and the result is locked at +0x80 without a test (call at 0x06C8D9E7). The prompt belongs to whichever game script ticked that frame and can be cleaned up with it."
+    },
+    {
+      "name": "UI_PROMPT_REG_END",
+      "rva": "0x06c8d430",
+      "category": "uiprompt",
+      "args": "i32 handle",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "UI_PROMPT_SET_CONTROL",
+      "rva": "0x06c8d070",
+      "category": "uiprompt",
+      "args": "i32 handle, u32 controlHash",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "UI_PROMPT_SET_VISIBLE",
+      "rva": "0x06c8bff0",
+      "category": "uiprompt",
+      "args": "i32 handle, bool visible",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "UI_PROMPT_SET_ENABLED",
+      "rva": "0x06c8c100",
+      "category": "uiprompt",
+      "args": "i32 handle, bool enabled",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "UI_PROMPT_IS_VALID",
+      "rva": "0x06c8b9d0",
+      "category": "uiprompt",
+      "args": "i32 handle",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "UI_PROMPT_IS_VISIBLE",
+      "rva": "0x06c8bb40",
+      "category": "uiprompt",
+      "args": "i32 handle",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "UI_PROMPT_SET_STANDARD",
+      "rva": "0x06c8e140",
+      "category": "uiprompt",
+      "args": "i32 handle",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "UI_PROMPT_SET_HOLD_MODE",
+      "rva": "0x06c8ddc0",
+      "category": "uiprompt",
+      "args": "i32 handle, i32 durationMs (>= 500)",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "UI_PROMPT_HAS_COMPLETED",
+      "rva": "0x06c8df20",
+      "category": "uiprompt",
+      "args": "i32 handle",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "LAUNCH_UIAPP_BY_HASH",
+      "rva": "0x06d5ea60",
+      "hash": "0x60c8b2411c930723",
+      "category": "uiapp",
+      "args": "u32 appHash, ...",
+      "ret": "bool",
+      "live_tested": false,
+      "direct_call_safe": false,
+      "warning": "Also constructs a RAGE script promise (call 0x032db970 at 0x06d5eac7), found by disassembly. Not live-tested; treat as unsafe to call directly with zeroed promise arguments."
+    },
+    {
+      "name": "DATABIND_READ_INT",
+      "rva": "0x06d5f500",
+      "hash": "0x7da68aeda8f87b28",
+      "category": "databinding",
+      "args": "u32 handle",
+      "ret": "i32",
+      "live_tested": false
+    },
+    {
+      "name": "DATABIND_READ_BOOL",
+      "rva": "0x06d5f5f0",
+      "hash": "0x92832914a11042b4",
+      "category": "databinding",
+      "args": "u32 handle",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "DATABIND_WRITE_INT",
+      "rva": "0x06d5f690",
+      "hash": "0xc8994726cca3c094",
+      "category": "databinding",
+      "args": "u32 handle, i32 val",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "DATABIND_WRITE_FLOAT",
+      "rva": "0x06d5fa70",
+      "hash": "0x14ea256c20afb413",
+      "category": "databinding",
+      "args": "u32 handle, f32 val",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "SET_MODEL_AS_NO_LONGER_NEEDED",
+      "rva": "0x06cd6590",
+      "hash": "0xd742b065b5269106",
+      "category": "streaming",
+      "args": "u64 modelHash",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "IS_MODEL_VALID",
+      "rva": "0x06cd16b0",
+      "hash": "0x8e930071290c4928",
+      "category": "streaming",
+      "args": "u64 modelHash",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "IS_MODEL_IN_CDIMAGE",
+      "rva": "0x06cd1c90",
+      "hash": "0xf848f103c6d37271",
+      "category": "streaming",
+      "args": "u64 modelHash",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "IS_MODEL_A_VEHICLE",
+      "rva": "0x06cd29b0",
+      "hash": "0xd21824f5cab09d98",
+      "category": "streaming",
+      "args": "u64 modelHash",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "IS_MODEL_A_PED",
+      "rva": "0x06cd2250",
+      "hash": "0x292e82253c0f6216",
+      "category": "streaming",
+      "args": "u64 modelHash",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "REMOVE_ANIM_DICT",
+      "rva": "0x06cd0d30",
+      "hash": "0xac5cc2b9b89cebaf",
+      "category": "anim",
+      "args": "u32 dictJoaat",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "DOES_ANIM_DICT_EXIST",
+      "rva": "0x06cd1830",
+      "hash": "0xf280eaf2ac80bb34",
+      "category": "anim",
+      "args": "u32 dictJoaat",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "REQUEST_CLIP_SET",
+      "rva": "0x06cd0e60",
+      "hash": "0x857dfed91089ee4a",
+      "category": "anim",
+      "args": "u32 clipSetHash",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "HAS_CLIP_SET_LOADED",
+      "rva": "0x06cd1500",
+      "hash": "0x25e33c4de0dc2949",
+      "category": "anim",
+      "args": "u32 clipSetHash",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "REMOVE_CLIP_SET",
+      "rva": "0x06cd0b80",
+      "hash": "0x1183290f7e805e4e",
+      "category": "anim",
+      "args": "u32 clipSetHash",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "DOES_ENTITY_EXIST",
+      "rva": "0x06b5d230",
+      "hash": "0xd1f0e9882bd42914",
+      "category": "entity",
+      "args": "handle16 ent",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "GET_ENTITY_MODEL",
+      "rva": "0x06b5c1a0",
+      "hash": "0x6def2c9a2589560c",
+      "category": "entity",
+      "args": "handle16 ent",
+      "ret": "u64 murmur64",
+      "live_tested": false
+    },
+    {
+      "name": "GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS",
+      "rva": "0x06b73dc0",
+      "hash": "0x4f1ed7b7e7660cd7",
+      "category": "entity",
+      "args": "handle16 ent, vec16 off",
+      "ret": "vec16",
+      "live_tested": false
+    },
+    {
+      "name": "GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS",
+      "rva": "0x06b75f90",
+      "hash": "0xd3651963b68394e5",
+      "category": "entity",
+      "args": "handle16 ent, vec16 worldPos",
+      "ret": "vec16",
+      "live_tested": false
+    },
+    {
+      "name": "FREEZE_ENTITY_POSITION",
+      "rva": "0x06b641e0",
+      "hash": "0x294e68ab82610485",
+      "category": "entity",
+      "args": "handle16 ent, bool freeze",
+      "ret": "void",
+      "live_tested": false,
+      "caution": "Static disassembly only; test on non-player entities before wide use."
+    },
+    {
+      "name": "SET_ENTITY_INVINCIBLE",
+      "rva": "0x06b63a70",
+      "hash": "0x3bd903475a3c78c9",
+      "category": "entity",
+      "args": "handle16 ent, bool inv",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "SET_ENTITY_CAN_BE_DAMAGED",
+      "rva": "0x06b65820",
+      "hash": "0x46f179e0f2f92add",
+      "category": "entity",
+      "args": "handle16 ent, bool canDmg",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "GET_ENTITY_CAN_BE_DAMAGED",
+      "rva": "0x06b64fb0",
+      "hash": "0x0d0ffa028a20618c",
+      "category": "entity",
+      "args": "handle16 ent",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "SET_ENTITY_ONLY_DAMAGED_BY_PLAYER",
+      "rva": "0x06b70d20",
+      "hash": "0xcf6a2bcfb8ca6797",
+      "category": "entity",
+      "args": "handle16 ent, bool onlyPly",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "SET_ENTITY_VISIBLE",
+      "rva": "0x06b60110",
+      "hash": "0x37b27ed0e86b4b03",
+      "category": "entity",
+      "args": "handle16 ent, bool vis",
+      "ret": "void",
+      "live_tested": true
+    },
+    {
+      "name": "IS_ENTITY_VISIBLE",
+      "rva": "0x06b5e3a0",
+      "hash": "0x805bfb3500369134",
+      "category": "entity",
+      "args": "handle16 ent",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "SET_ENTITY_COLLISION",
+      "rva": "0x06b76c60",
+      "hash": "0xb7ec78a51fa7f137",
+      "category": "entity",
+      "args": "handle16 ent, bool col, bool keepPhys",
+      "ret": "void",
+      "live_tested": true
+    },
+    {
+      "name": "SET_ENTITY_ALPHA",
+      "rva": "0x06b5ca20",
+      "hash": "0xe2618458f20896d4",
+      "category": "entity",
+      "args": "handle16 ent, i32 alpha, bool skin",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "GET_ENTITY_ALPHA",
+      "rva": "0x06b5c0c0",
+      "hash": "0xb050d415e44afe9d",
+      "category": "entity",
+      "args": "handle16 ent",
+      "ret": "i32",
+      "live_tested": false
+    },
+    {
+      "name": "RESET_ENTITY_ALPHA",
+      "rva": "0x06b5f860",
+      "hash": "0xb88626548bb4610b",
+      "category": "entity",
+      "args": "handle16 ent",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "IS_ENTITY_ATTACHED",
+      "rva": "0x06b67140",
+      "hash": "0x5650e9b5dfb780f2",
+      "category": "entity",
+      "args": "handle16 ent",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "DELETE_PED",
+      "rva": "0x06c33b20",
+      "hash": "0x066c9a3a33f10ebf",
+      "category": "ped",
+      "args": "handle16 *pedPtr",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "DELETE_VEHICLE",
+      "rva": "0x06d92340",
+      "hash": "0x73b58f071df56f62",
+      "category": "vehicle",
+      "args": "handle16 *vehPtr",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "DELETE_OBJECT",
+      "rva": "0x06c17650",
+      "hash": "0x78dd3d9c6ce6ebd9",
+      "category": "object",
+      "args": "handle16 *objPtr",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "SET_ENTITY_AS_NO_LONGER_NEEDED",
+      "rva": "0x06b6c5e0",
+      "hash": "0xc9ab631cda6a22bd",
+      "category": "entity",
+      "args": "handle16 *entPtr",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "CREATE_PED",
+      "rva": "0x06ce3dc0",
+      "hash": "0xde519674cf96b70d",
+      "category": "ped",
+      "args": "i32 pedType, u64 modelHash, vec16 pos, f32 heading, bool net, bool scHost",
+      "ret": "handle16",
+      "live_tested": false,
+      "warning": "DO NOT CALL DIRECTLY: binds a RAGE script promise; use g6_create_ped() direct engine helper!"
+    },
+    {
+      "name": "CLEAR_PED_TASKS_IMMEDIATELY",
+      "rva": "0x06d1db30",
+      "hash": "0xe9500d321e10c3ed",
+      "category": "task",
+      "args": "handle16 ped, i32 flag",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "TASK_ENTER_VEHICLE",
+      "rva": "0x06aef050",
+      "hash": "0x4a5be6d558397ab4",
+      "category": "task",
+      "args": "handle16 ped, handle16 veh, i32 timeoutMs, i32 seat, f32 speed, i32 flags",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "TASK_WARP_INTO_VEHICLE",
+      "rva": "0x06af1830",
+      "hash": "0xee3a097b6582f6eb",
+      "category": "task",
+      "args": "handle16 ped, handle16 veh, i32 seat",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "TASK_LEAVE_ANY_VEHICLE",
+      "rva": "0x06d2d810",
+      "hash": "0xc090ddb8afb2ab20",
+      "category": "task",
+      "args": "handle16 ped, i32 delayMs, i32 flags",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "TASK_WANDER_STANDARD",
+      "rva": "0x06d1f820",
+      "hash": "0x5a6d974a56fd1096",
+      "category": "task",
+      "args": "handle16 ped",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "TASK_WANDER_IN_AREA",
+      "rva": "0x06d26980",
+      "hash": "0x5c5f0cea1fabcb93",
+      "category": "task",
+      "args": "handle16 ped, vec16 center, f32 rad, f32 minW, f32 maxW, i32 flags",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "TASK_FOLLOW_NAV_MESH_TO_COORD",
+      "rva": "0x06d31290",
+      "hash": "0xf2d80404a37aebab",
+      "category": "task",
+      "args": "handle16 ped, vec16 pos, u64 unused, i32 navFlags",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "TASK_GO_TO_COORD_ANY_MEANS",
+      "rva": "0x06d30ff0",
+      "hash": "0x8705c177a43bb734",
+      "category": "task",
+      "args": "handle16 ped, vec16 pos, f32 speed, handle16 veh, u64 unused, i32 drvFlags, f32 stopRange",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "BLIP_ADD_FOR_COORDS",
+      "rva": "0x06d12f00",
+      "hash": "0x09692ffdaab262ac",
+      "category": "waypoint",
+      "args": "u32 styleHash, vec16 pos",
+      "ret": "i32 blip",
+      "live_tested": false
+    },
+    {
+      "name": "BLIP_ADD_FOR_ENTITY",
+      "rva": "0x06d13090",
+      "hash": "0x2591839edc08b3d0",
+      "category": "waypoint",
+      "args": "u32 styleHash, handle16 ent",
+      "ret": "i32 blip",
+      "live_tested": false
+    },
+    {
+      "name": "BLIP_ADD_FOR_RADIUS",
+      "rva": "0x06d14060",
+      "hash": "0x15c345efbc2ed6f4",
+      "category": "waypoint",
+      "args": "u32 styleHash, vec16 pos, f32 radius, i32 flag",
+      "ret": "i32 blip",
+      "live_tested": false
+    },
+    {
+      "name": "REMOVE_BLIP",
+      "rva": "0x06d13d60",
+      "hash": "0xb8555ab50d3c3625",
+      "category": "waypoint",
+      "args": "i32 *blipPtr",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "DOES_BLIP_EXIST",
+      "rva": "0x06d14620",
+      "hash": "0xbf7f4c4e327d05e8",
+      "category": "waypoint",
+      "args": "i32 blip",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "SET_BLIP_COORDS",
+      "rva": "0x06d14d10",
+      "hash": "0x5e846a0948d8f87e",
+      "category": "waypoint",
+      "args": "i32 blip, vec16 pos",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "SET_BLIP_SPRITE",
+      "rva": "0x06d14a60",
+      "hash": "0xf812ada38b08b2cd",
+      "category": "waypoint",
+      "args": "i32 blip, u32 spriteHash, i32 flag",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "BLIP_ADD_MODIFIER",
+      "rva": "0x06d12b60",
+      "hash": "0x40e921d099d2c9b5",
+      "category": "waypoint",
+      "args": "i32 blip, u32 modHash",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "BLIP_REMOVE_MODIFIER",
+      "rva": "0x06d14250",
+      "hash": "0xc2873e904fa62842",
+      "category": "waypoint",
+      "args": "i32 blip, u32 modHash",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "SET_BLIP_SCALE",
+      "rva": "0x06d15090",
+      "hash": "0x84d05da82c78bbe9",
+      "category": "waypoint",
+      "args": "i32 blip, f32 scale",
+      "ret": "bool",
+      "live_tested": false
+    },
+    {
+      "name": "SET_BLIP_NAME",
+      "rva": "0x06d179b0",
+      "hash": "0x6d506409f43f5177",
+      "category": "waypoint",
+      "args": "i32 blip, const char *str",
+      "ret": "void",
+      "live_tested": false
+    },
+    {
+      "name": "GET_BLIP_FROM_ENTITY",
+      "rva": "0x06d13f70",
+      "hash": "0x4292902f92d3be57",
+      "category": "waypoint",
+      "args": "handle16 ent, i32 flag",
+      "ret": "i32 blip",
+      "live_tested": false
+    }
+  ],
+  "direct_engine_functions": [
+    {
+      "name": "PlaySoundFrontend_str",
+      "rva": "0x0494a800",
+      "sig": "void(u32 soundHash, const char *soundsetStr, u8 bLoad)",
+      "xom_safe": true,
+      "live_tested": true
+    },
+    {
+      "name": "audFrontendAudioEntity::PlaySound",
+      "rva": "0x01f12970",
+      "sig": "void(this=0x0cd2ad40, u32 sndHash, u32 setHash, u8 bLoad, u32 0, float -100.0f)",
+      "live_tested": true
+    },
+    {
+      "name": "CreateObjectRaw",
+      "rva": "0x06c2bf10",
+      "sig": "async promise spawner (init 0x032db790, dtor 0x032dbeb0)",
+      "live_tested": true,
+      "note": "Live-tested via Hub api->create_object_raw in money_spread_lite & gravity_gun on PS5 FW 11.60."
+    },
+    {
+      "name": "ScriptMutexLock",
+      "rva": "0x00001050",
+      "sig": "void(mutex* = 0x0e6b6f10)",
+      "live_tested": false
+    },
+    {
+      "name": "PromiseInit",
+      "rva": "0x032db790",
+      "sig": "void(void *outPromise, u64 zero, u64 *userData)",
+      "live_tested": false
+    },
+    {
+      "name": "PromiseDtor",
+      "rva": "0x032dbeb0",
+      "sig": "void(void *promise)",
+      "live_tested": false
+    },
+    {
+      "name": "ScriptPromiseInit",
+      "rva": "0x032db970",
+      "sig": "void(void *outPromise, u64 *promArg0, i32 promArg1); script-callback promise; do not call with 0",
+      "live_tested": false
+    },
+    {
+      "name": "SpawnVehicleDirect",
+      "rva": "0x06ddd370",
+      "sig": "i32(g6_spawn_vehicle_args_t *args, void *cb96, u32 *out_status) \u2014 direct engine vehicle spawner (no script promise, auto-streams model, returns reqId or -1)",
+      "live_tested": true,
+      "note": "Live-tested spawning vehicles on PS5 FW 11.60 via vehicle_spawner.g6mod."
+    },
+    {
+      "name": "CVehicleFactory",
+      "rva": "0x01d7bff0",
+      "sig": "i32 EnqueueCreateVehicle(CVehicleCreateParams*, cb1, cb2, cb3 by value) \u2014 called internally by 0x06ddd370",
+      "live_tested": false
+    },
+    {
+      "name": "IsWeaponWheelOpen",
+      "rva": "0x047ea450",
+      "sig": "bool(void)",
+      "live_tested": false
+    },
+    {
+      "name": "CPedInventory::RemoveClassItems",
+      "rva": "0x03e2c060",
+      "sig": "void(u32 *out, CPedInventory*, u32 classHash, u32 reason)",
+      "live_tested": false
+    },
+    {
+      "name": "CPedInventory::RemoveItem",
+      "rva": "0x040490b0",
+      "sig": "void(i32 *out, inv+0x190, item*, u32 dest=0, u32 reason)",
+      "live_tested": false
+    },
+    {
+      "name": "CUIAppMgr::LaunchQueued",
+      "rva": "0x08c1b000",
+      "sig": "u32(CUIAppMgr*, u32 appHash, LaunchParams*)",
+      "live_tested": false
+    },
+    {
+      "name": "CUIAppMgr::CloseByHash",
+      "rva": "0x04049ca0",
+      "sig": "void(CUIAppMgr*, u32 appHash, bool, bool)",
+      "live_tested": false
+    },
+    {
+      "name": "CUIList::PushBack",
+      "rva": "0x021c6600",
+      "sig": "void(CUIList*, CUIDataItem*)",
+      "live_tested": false
+    },
+    {
+      "name": "CSettingsMenuApp::OnOpen",
+      "rva": "0x051d1d60",
+      "sig": "CSettingsMenuApp::OnOpen",
+      "live_tested": false
+    },
+    {
+      "name": "CSettingsPage::Populate",
+      "rva": "0x052bee60",
+      "sig": "void(CSettingsPage*, u32 pageHash)",
+      "live_tested": false
+    },
+    {
+      "name": "CSettingsGroup::AddToggle",
+      "rva": "0x052c9180",
+      "sig": "void(CSettingsGroup*, u8 def, u32 valHash, u32 idHash, u32 labelHash)",
+      "live_tested": false
+    },
+    {
+      "name": "AddWeaponToInventory",
+      "rva": "0x03914bf0",
+      "sig": "void(u32 *outTxId, void *pedInvPlus190, const g6_add_weapon_params_t *params, g6_empty_weapon_cb_t *cb)",
+      "xom_safe": true,
+      "live_tested": true,
+      "note": "Promise-free pure C++ weapon add called by GIVE_WEAPON_TO_PED (0x06D860F0); 0 scrThread reads across 170 callees. Live-tested on PS5 via gravity_gun.g6mod."
+    },
+    {
+      "name": "GetPedInventoryComponent",
+      "rva": "0x01adff60",
+      "sig": "void*(u32 pedId) -> invComp* (+0x18 = CPedInventory*)",
+      "xom_safe": true,
+      "live_tested": false
+    },
+    {
+      "name": "CItemInfoManager::FindItemInfo",
+      "rva": "0x01ad7be0",
+      "sig": "CItemInfo*(u32 itemHash)",
+      "xom_safe": true,
+      "live_tested": false
+    },
+    {
+      "name": "rage::sysMemFree (GPU/Heap)",
+      "rva": "0x003a4ca0",
+      "sig": "void(void *ptr)",
+      "xom_safe": true,
+      "live_tested": true
+    }
+  ],
+  "engine_globals": [
+    {
+      "name": "g_LocalPlayerPed",
+      "rva": "0x0dcdbcb0",
+      "type": "CPed*"
+    },
+    {
+      "name": "g_EntityLifeStateTable",
+      "rva": "0x0b0f6398",
+      "type": "uint8_t* (5=dying, 6=dead)"
+    },
+    {
+      "name": "g_PrimaryCPad",
+      "rva": "0x0e063630",
+      "type": "CPad (+0x490 small motor f32, +0x494 large motor f32, +0x5b0 handle)"
+    },
+    {
+      "name": "CUIAppMgr",
+      "rva": "0x0e76f518",
+      "type": "CUIAppMgr* (+0x20 entries { u32 hash, u32 pad, CUIApp *app } stride 0x10 sorted by hash, +0x28 u16 count)"
+    },
+    {
+      "name": "g_UITypeRegistry",
+      "rva": "0x0e7688c0",
+      "type": "SwissTable*"
+    },
+    {
+      "name": "camInterface::ms_RenderingCamera",
+      "rva": "0x0adb8dd0",
+      "type": "camBaseCamera*"
+    },
+    {
+      "name": "fwTimer::sm_gameTimeInMilliseconds",
+      "rva": "0x0e799610",
+      "type": "uint32_t"
+    },
+    {
+      "name": "fwTimer::sm_gameFrameCount",
+      "rva": "0x0e799614",
+      "type": "uint32_t"
+    },
+    {
+      "name": "fwTimer::sm_bCodePaused",
+      "rva": "0x0e799700",
+      "type": "uint8_t"
+    },
+    {
+      "name": "fwTimer::sm_bUserPaused",
+      "rva": "0x0e799701",
+      "type": "uint8_t"
+    },
+    {
+      "name": "fwTimer::sm_bSystemPaused",
+      "rva": "0x0e7586b2",
+      "type": "uint8_t"
+    },
+    {
+      "name": "fwTimer::sm_effectiveTimeScale",
+      "rva": "0x0abab478",
+      "type": "float"
+    },
+    {
+      "name": "CClock",
+      "rva": "0x0dcec6d0",
+      "type": "int32_t[7] {dow, day, month, year, hour, min, sec}"
+    },
+    {
+      "name": "LAW::sm_WantedScore",
+      "rva": "0x0cb25de0",
+      "type": "int32_t"
+    },
+    {
+      "name": "LAW::sm_WantedStars",
+      "rva": "0x0cb25de4",
+      "type": "int32_t (0..6)"
+    },
+    {
+      "name": "CWeather::ms_NumWeatherTypes",
+      "rva": "0x0d796a00",
+      "type": "uint32_t"
+    },
+    {
+      "name": "CWeather::ms_WeatherTypes",
+      "rva": "0x0d796a38",
+      "type": "void* (stride 0x38, hash@+0x00)"
+    },
+    {
+      "name": "fwTimer::sm_scriptTimeScale",
+      "rva": "0x0abab484",
+      "type": "float (script layer written by SET_TIME_SCALE)"
+    },
+    {
+      "name": "g_WeaponWheelExtraFlag",
+      "rva": "0x0d827498",
+      "type": "void* (*(u8*)(ptr + 0x0C) is ORed into IsWeaponWheelOpen)"
+    },
+    {
+      "name": "g_EquipAttachTable",
+      "rva": "0x09e5e480",
+      "type": "attach slot -> equip slot index (use 0 or 1 for hands)"
+    },
+    {
+      "name": "CItemInfo registry",
+      "rva": "0x0d827420",
+      "type": "void* R (u32 count @ R+0x14, u32 *offsets @ R+0x18)"
+    },
+    {
+      "name": "CItemInfo presets",
+      "rva": "0x0d827428",
+      "type": "void* (same layout as the CItemInfo registry)"
+    },
+    {
+      "name": "CItemInfo pool base",
+      "rva": "0x0e67dac0",
+      "type": "void* (item = *pool + offsets[i]; u32 hash @ item+0x1C)"
+    },
+    {
+      "name": "CDuoManager",
+      "rva": "0x0c31f340",
+      "type": "CDuoMgr** : pointer global, dereference and NULL-check first; then +0x17C meter, +0x180 Jason, +0x184 Lucia, +0x194 level (all int32_t)"
+    },
+    {
+      "name": "CUIDataModelMgr",
+      "rva": "0x0e76f540",
+      "type": "CUIDataModelMgr*"
+    },
+    {
+      "name": "CUIDataBindingMgr",
+      "rva": "0x0c31f988",
+      "type": "CUIDataBindingMgr*"
+    },
+    {
+      "name": "CUIEventMgr",
+      "rva": "0x0dcecde0",
+      "type": "CUIEventMgr*"
+    },
+    {
+      "name": "CGameSettingsMgr",
+      "rva": "0x0e76f510",
+      "type": "CGameSettingsMgr*"
+    },
+    {
+      "name": "CSettingItem pool",
+      "rva": "0x0afac7b0",
+      "type": "fixed-stride 0x90 pool"
+    },
+    {
+      "name": "g_ItemDatabase",
+      "rva": "0x0dcedb10",
+      "type": "CItemDatabase* (+0x58 catalog stride 0x68 [m_ModelHash @ +0x28]; +0x110 UI labels/icons stride 0x30)"
+    },
+    {
+      "name": "g_ArchetypeMap",
+      "rva": "0x0e561800",
+      "type": "fwArchetypeManager hash buckets (numBuckets @ +4, stride 0x58)"
+    },
+    {
+      "name": "g_ArchetypePool",
+      "rva": "0x0e758058",
+      "type": "fwArchetype** pool array (stride @ 0x0e758060, bitmap @ 0x0e758078)"
+    },
+    {
+      "name": "g_DrawableStore",
+      "rva": "0x0e792598",
+      "type": "fwAssetStore<gtaDrawable> (.pdr; pool @ +0x38, stride @ +0x40, bmp @ +0x58)"
+    },
+    {
+      "name": "g_DwdStore",
+      "rva": "0x0e7924d0",
+      "type": "fwAssetStore<Dwd> (.pdd; dict array @ obj+0x30)"
+    },
+    {
+      "name": "g_FragmentStore",
+      "rva": "0x0e799630",
+      "type": "fwAssetStore<fragType> (.pft; gtaDrawable* @ obj+0x18)"
+    },
+    {
+      "name": "g_GpuAllocGarlic",
+      "rva": "0x0e7911b0",
+      "type": "sysMemAllocator* (PS5 unified GPU Garlic heap; vtable[0](this, sz, align))"
+    },
+    {
+      "name": "g_GpuAllocOnion",
+      "rva": "0x0e7911c0",
+      "type": "sysMemAllocator* (PS5 unified CPU+GPU Onion heap; vtable[0](this, sz, align))"
+    }
+  ],
+  "struct_layouts": [
+    {
+      "struct": "CUIApp",
+      "base": "app",
+      "fields": [
+        {
+          "field": "UiAppBase",
+          "offset": "0x18",
+          "type": "sub-object",
+          "notes": "returned by CUIApp vtable +0x38"
+        },
+        {
+          "field": "visibility",
+          "offset": "0x34",
+          "type": "u32",
+          "notes": "UiAppBase+0x1C; weapon wheel (0x2C790E9C) is open when (value & 3) != 1"
+        },
+        {
+          "field": "suspend",
+          "offset": "0x38",
+          "type": "u16",
+          "notes": "UiAppBase+0x20; 0 = not suspended"
+        },
+        {
+          "field": "state",
+          "offset": "0x3A",
+          "type": "u8",
+          "notes": "UiAppBase+0x22; 2 = running"
+        }
+      ]
+    }
+  ]
+}

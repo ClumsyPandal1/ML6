@@ -1,0 +1,103 @@
+{
+  "title_id": "PPSA38500",
+  "version": "01.002.001",
+  "pt_load": {
+    "text_rx": { "vaddr": "0x00000000", "end": "0x08f692dc", "file_off": "0x00004000", "align": "0x4000" },
+    "bss_rw":  { "vaddr": "0x0a3f0000", "data_end": "0x0abde4b6", "memsz_end": "0x0e7c54e8", "page_end": "0x0e7c8000", "align": "0x4000" }
+  },
+  "reserved_community_mods": [
+    { "mod": "money-spread (code)", "start_rva": "0x04740000", "end_rva": "0x04744000", "size_bytes": 16384, "enclosing_ctor": "0x0473d340..0x047452c3", "first_16_orig_bytes_hex": "89053ab667064c8d053bb6670648890d" },
+    { "mod": "money-spread (bss)", "start_rva": "0x0e7c5500", "end_rva": "0x0e7c6000", "size_bytes": 2816 },
+    { "mod": "money-spread (legacy bss)", "start_rva": "0x0e7c6400", "end_rva": "0x0e7c6800", "size_bytes": 1024 },
+    { "mod": "VI-Patch / Custom Radio", "start_rva": "0x0e7c6000", "end_rva": "0x0e7c6400", "size_bytes": 1024 },
+    { "mod": "HSgod FPS Unlocker", "start_rva": "0x0dc86000", "end_rva": "0x0dc87000", "size_bytes": 4096 }
+  ],
+  "executable_code_caves": {
+    "summary": {
+      "tier_a_primary_count": 13,
+      "tier_a_primary_bytes": 174400,
+      "tier_a_primary_kib": 170.31,
+      "tier_a_all_clean_count": 22,
+      "tier_a_all_clean_bytes": 187424,
+      "tier_a_all_clean_kib": 183.03,
+      "tier_b_callfree_count": 6,
+      "tier_b_callfree_bytes": 52656,
+      "tier_b_callfree_kib": 51.42,
+      "combined_clean_bytes": 240080,
+      "combined_clean_kib": 234.45,
+      "verification": "Static analysis of PT_LOAD[0] and all RELA entries. All 28 caves lie inside boot-only .ctors initializers run once from DT_INIT: 0 outside references, 0 calls, 0 branches, 1 .ctors RELA slot per constructor. Direct edges only; indirect calls were not traced.",
+      "tier_a": "Straight-line constructors, ret-ended.",
+      "tier_b": "Tier B is call-free and branch-free, but partial: B03, B04 and B05 stop inside their constructor and leave a tail; B01, B02 and B06 begin mid-constructor. Not ret-ended. Unreachable after boot.",
+      "loader_use": "The loader uses 16 plugin slots (184,304 B = 180 KiB: A01 upper 16 KiB, A02..A11, B01..B03, B05, B06) plus 16 KiB of A01 for the Hub. A12..A22 and B04 are unused."
+    },
+    "tier_a_primary_gt_2kib": [
+      { "id": "CAVE_A01", "start_rva": "0x0478f8e0", "end_rva": "0x0479b5e0", "size_bytes": 48384, "first_16_orig_bytes_hex": "488d05c982dbfe4c8d15e21987fbc5f8", "ctor_slot": "0x0a3ebef0", "aligned_16k_subrange": { "start_rva": "0x04790000", "end_rva": "0x04798000", "size_bytes": 32768, "first_16_orig_bytes_hex": "4c8d15c1f462064c890dcaf462064c89" } },
+      { "id": "CAVE_A02", "start_rva": "0x04834600", "end_rva": "0x0483a760", "size_bytes": 24928, "first_16_orig_bytes_hex": "488d05a9f62cff488d3532f62cff488d", "ctor_slot": "0x0a3ebee8" },
+      { "id": "CAVE_A03", "start_rva": "0x04df43d0", "end_rva": "0x04df8d30", "size_bytes": 18784, "first_16_orig_bytes_hex": "488d3d29fd0eff4c8d05a22edbfe488d", "ctor_slot": "0x0a3ebe58" },
+      { "id": "CAVE_A04", "start_rva": "0x08893330", "end_rva": "0x08896980", "size_bytes": 13904, "first_16_orig_bytes_hex": "55415741564155415453c4e279180d99", "ctor_slot": "0x0a3eb858" },
+      { "id": "CAVE_A05", "start_rva": "0x045cff80", "end_rva": "0x045d2dd0", "size_bytes": 11856, "first_16_orig_bytes_hex": "488b0d59551f0a488d05925b59ff4c8d", "ctor_slot": "0x0a3ebf38" },
+      { "id": "CAVE_A06", "start_rva": "0x052a6440", "end_rva": "0x052a9190", "size_bytes": 11600, "first_16_orig_bytes_hex": "488d05a9e7e304488d153262c4fe488d", "ctor_slot": "0x0a3ebdd0" },
+      { "id": "CAVE_A07", "start_rva": "0x0673a970", "end_rva": "0x0673d0b0", "size_bytes": 10048, "first_16_orig_bytes_hex": "4157415653488d155481d00131c0c5f8", "ctor_slot": "0x0a3ebbf8" },
+      { "id": "CAVE_A08", "start_rva": "0x07c5e2b0", "end_rva": "0x07c60780", "size_bytes":  9424, "first_16_orig_bytes_hex": "488d3d99992cfc31c0c5f857c0488905", "ctor_slot": "0x0a3eba28" },
+      { "id": "CAVE_A09", "start_rva": "0x0585f360", "end_rva": "0x05861390", "size_bytes":  8240, "first_16_orig_bytes_hex": "b87f0000004c8d0594f830fe4889053d", "ctor_slot": "0x0a3ebd40" },
+      { "id": "CAVE_A10", "start_rva": "0x04e27e60", "end_rva": "0x04e29540", "size_bytes":  5856, "first_16_orig_bytes_hex": "488b1579d69909488d0d62941dfbc5f8", "ctor_slot": "0x0a3ebe50" },
+      { "id": "CAVE_A11", "start_rva": "0x065f7f40", "end_rva": "0x065f9490", "size_bytes":  5456, "first_16_orig_bytes_hex": "488d05c9bc91fd488d3d8293a0f9c5f8", "ctor_slot": "0x0a3ebc20" },
+      { "id": "CAVE_A12", "start_rva": "0x0860fea0", "end_rva": "0x08610c80", "size_bytes":  3552, "first_16_orig_bytes_hex": "488d05698a63fb488d15a216a0f7c5f8", "ctor_slot": "0x0a3eb898" },
+      { "id": "CAVE_A13", "start_rva": "0x05e8fd40", "end_rva": "0x05e90680", "size_bytes":  2368, "first_16_orig_bytes_hex": "488b3d995793084c8d05a2e5e9fd488d", "ctor_slot": "0x0a3ebcb0" }
+    ],
+    "tier_a_small_1_to_2kib": [
+      { "id": "CAVE_A14", "start_rva": "0x0478ce00", "end_rva": "0x0478d560", "size_bytes": 1888, "first_16_orig_bytes_hex": "488d0529a730ff488d15c2cb32ff488d", "ctor_slot": "0x0a3ebef8" },
+      { "id": "CAVE_A15", "start_rva": "0x04a0aef0", "end_rva": "0x04a0b600", "size_bytes": 1808, "first_16_orig_bytes_hex": "488b15e9a5db09488d0dd2635ffb31c0", "ctor_slot": "0x0a3ebea8" },
+      { "id": "CAVE_A16", "start_rva": "0x08917460", "end_rva": "0x08917a60", "size_bytes": 1536, "first_16_orig_bytes_hex": "41574156415453b203488d0d00060000", "ctor_slot": "0x0a3eb850" },
+      { "id": "CAVE_A17", "start_rva": "0x089fe3c0", "end_rva": "0x089fe9a0", "size_bytes": 1504, "first_16_orig_bytes_hex": "488d0d092f60f7488b3d1271dc0531c0", "ctor_slot": "0x0a3eb818" },
+      { "id": "CAVE_A18", "start_rva": "0x0896c650", "end_rva": "0x0896cbf0", "size_bytes": 1440, "first_16_orig_bytes_hex": "488b15898ee505488d0d529a5cfb488d", "ctor_slot": "0x0a3eb840" },
+      { "id": "CAVE_A19", "start_rva": "0x045de980", "end_rva": "0x045def00", "size_bytes": 1408, "first_16_orig_bytes_hex": "488d05c97b0fff488d35d2be8fff488d", "ctor_slot": "0x0a3ebf30" },
+      { "id": "CAVE_A20", "start_rva": "0x08496710", "end_rva": "0x08496bf0", "size_bytes": 1248, "first_16_orig_bytes_hex": "488b15c9ed3206488d0db2abb6f731c0", "ctor_slot": "0x0a3eb900" },
+      { "id": "CAVE_A21", "start_rva": "0x08ec8630", "end_rva": "0x08ec8aa0", "size_bytes": 1136, "first_16_orig_bytes_hex": "48bf0100000000600000488d158f5d41", "ctor_slot": "0x0a3eb758" },
+      { "id": "CAVE_A22", "start_rva": "0x08d0fc40", "end_rva": "0x08d10060", "size_bytes": 1056, "first_16_orig_bytes_hex": "48ba00000000e803000048be00000000", "ctor_slot": "0x0a3eb798" }
+    ],
+    "tier_b_overflow_callfree": [
+      { "id": "CAVE_B02", "start_rva": "0x07a77860", "end_rva": "0x07a7b7e0", "size_bytes": 16256, "first_16_orig_bytes_hex": "8d0d4a6b32fc488b0d73dcd406488d05", "ctor_slot": "0x0a3eba70" },
+      { "id": "CAVE_B01", "start_rva": "0x07b86240", "end_rva": "0x07b89430", "size_bytes": 12784, "first_16_orig_bytes_hex": "8cb047f8c5f857c048891d49ae9e04c5", "ctor_slot": "0x0a3eba48" },
+      { "id": "CAVE_B05", "start_rva": "0x04601ed0", "end_rva": "0x04603cc0", "size_bytes":  7664, "first_16_orig_bytes_hex": "554889e541574156415541545350488d", "ctor_slot": "0x0a3ebf28" },
+      { "id": "CAVE_B06", "start_rva": "0x089ac6c0", "end_rva": "0x089adce0", "size_bytes":  5664, "first_16_orig_bytes_hex": "8c4d33f8488d0d353b2ff9c705cb0cb8", "ctor_slot": "0x0a3eb830" },
+      { "id": "CAVE_B03", "start_rva": "0x08c53dc0", "end_rva": "0x08c55310", "size_bytes":  5456, "first_16_orig_bytes_hex": "554889e541574156415541545350488b", "ctor_slot": "0x0a3eb7a8" },
+      { "id": "CAVE_B04", "start_rva": "0x04cc6f00", "end_rva": "0x04cc81e0", "size_bytes":  4832, "first_16_orig_bytes_hex": "554889e541574156415453488b0dce33", "ctor_slot": "0x0a3ebe68" }
+    ]
+  },
+  "clean_rw_bss": [
+    {
+      "id": "BSS_COREDUMP_BOOTFAULT_2K",
+      "start_rva": "0x0e067580",
+      "end_rva": "0x0e068000",
+      "size_bytes": 2688,
+      "prefaulted_at_boot": true,
+      "rip_rel_xrefs": 0,
+      "rela_xrefs": 0,
+      "provenance": "Head of PS5 coredump scratch buffer on boot-faulted page 0x0e064000..0x0e068000."
+    },
+    {
+      "id": "BSS_MODLOADER_ARENA_496K",
+      "start_rva": "0x0e068000",
+      "end_rva": "0x0e0e4000",
+      "size_bytes": 507904,
+      "default_active_bytes": 262144,
+      "settings_ui_g6sb": {
+        "start_rva": "0x0e0a8000",
+        "end_rva": "0x0e0ac000",
+        "size_bytes": 16384,
+        "purpose": "Hub v7 Native Settings UI storage & Shared Settings Bridge (G6SB ABI v2: 12 slots — 8 plugin + 4 external/patch), demand-faulted on first script tick."
+      },
+      "hub_state_bss": {
+        "start_rva": "0x0e0ac000",
+        "end_rva": "0x0e0ae000",
+        "size_bytes": 8192,
+        "purpose": "Hub v7 core state, 16 slot descriptors, toast staging & 2 KiB log ring buffer (moved out of PT_LOAD[3] tail 0x0e7c6800 after live PS5 testing showed MMENOL08 runtime data at 0x0e7c6f80+)."
+      },
+      "prefaulted_at_boot": false,
+      "rip_rel_xrefs": 0,
+      "rela_xrefs": 0,
+      "provenance": "Inside 512 KiB PS5 coredump user-data scratch buffer 0x0e067570..0x0e0e7570 (0 RIP-relative refs and 0 RELA found). Live-verified mapped and 100% zero on PS5 FW 11.60. Plugin/Hub data here can end up in a crash dump: do not submit crash reports."
+    }
+  ]
+}

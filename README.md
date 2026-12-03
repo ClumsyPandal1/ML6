@@ -1,0 +1,255 @@
+# ML6 — Native GTA VI Modding Framework (`v0.1-alpha`)
+
+> **Extend the game. Build beyond it.**
+
+**ML6** is an open-source, `ptrace`-free native modding framework, developer SDK, and RAGE 9 research ecosystem for **Grand Theft Auto VI** on jailbroken PlayStation 5 (`PPSA38500 v01.002.001`).
+
+Built around a shared split-section plugin runtime, ML6 lets developers build gameplay mods, engine extensions, native UI controls, scripts, and custom assets without shipping a conflicting standalone payload for every mod — while players manage everything directly inside Rockstar's native **Pause → Settings → MODS** menu.
+
+| Release | Plugins | Catalogued Natives | Documented Natives | SDK Headers | CLI Tools | Host Checks |
+|---|---|---|---|---|---|---|
+| **`v0.1-alpha`** | **`14`** bundled | **`6,828`** handlers | **`186`** (`24` live-tested) | **`22`** C/C++ | **`13`** Python + Probe | **`17/17`** passing |
+
+## The ML6 Ecosystem
+
+| Component | Role | Status (`v0.1-alpha`) |
+|---|---|---|
+| **ML6 Core** | Native `ptrace`-free plugin loader & runtime `.g6patch` manager (`gta6_modloader.elf`, `gta6_modloader_daemon.elf`, 16-slot `.g6mod` split-section relocator) | Live-proven on PS5 FW 11.60 |
+| **ML6 Hub** | Integrated in-game mod management (`Hub v7`: dedicated **Pause → Settings → MODS** tab, hover descriptions, `G6SB v2` sliders/toggles/actions, `TextDb::Find` hook, Panic Reset) | Live-proven on PS5 FW 11.60 (`67,500+` / `50,526+` frames) |
+| **ML6 SDK** | C/C++ development libraries (`include/gta6/sdk.h`, 22 headers), RAGE 9 research databases, and 13 developer CLI tools | Host-verified (0 errors/warnings) + live-tested components |
+| **ML6 Script** | Zero-compiler plain-text `.g6s` gameplay scripting VM (`vice_script_vm.g6mod`, 4 concurrent scripts with `WAIT` & hotkeys) | Built & host-tested (pending full PS5 gameplay test) |
+| **ML6 Mesh** | Experimental runtime custom 3D asset pipeline (`.obj → .g6mesh`, `tools/gta6_mesh.py`, `<gta6/mesh_swap.h>`, `mesh_importer.g6mod`) | Experimental (GPU alloc / fresh `V#` / stock clones live-proven; multi-meshlet WIP) |
+| **ML6 Studio** | Planned desktop GUI mod manager, visual `.obj` previewer, live console inspector & project builder | Planned (roadmap — not included in `v0.1-alpha`) |
+
+### Key Features
+
+- **Native In-Game Mod Management:** Dedicated **`MODS`** tab injected directly after `AUDIO` in **Pause → Settings** with live ON/OFF toggles, hover descriptions, integer/float sliders, and action buttons.
+- **16-Slot Multi-Plugin Runtime:** Load multiple `.g6mod` plugins simultaneously inside boot-only `.ctors` XOM code caves (`180 KiB` code + `256 KiB` RW arena) with zero `ptrace`, `pt_mmap`, or `kernel_mprotect`.
+- **Sub-Second LAN Hot-Reload:** Edit C code on your PC and hot-push updated `.g6mod` plugins, `.g6patch` tweaks, `.g6s` scripts, or `.g6mesh` assets over Wi-Fi (`TCP:9096`) without restarting GTA VI.
+- **Shared Third-Party UI Bridge (`G6SB v2`):** Standalone external PS5 payloads (such as FPS unlockers or frame-gen mods) can register native Settings toggles and sliders via `<gta6/external_bridge.h>`.
+- **Full RAGE 9 SDK & Databases:** Entity Pool iterators (`CPed`/`CVehicle`/`CObject`), cooperative x86-64 Script Fibers (`WAIT(ms)`), 2D HUD quads/sprites/3×5 micro-font, live `CHandlingDataMgr` tuning, promise-free vehicle/weapon spawning, and 6,828 catalogued native handlers.
+- **Verified `.g6patch` & `.g6s` Engines:** Mandatory original-byte verification + atomic rollback for binary patches, plus plain-text `.g6s` scripting with no C compiler required.
+
+## Compatibility
+
+| Target | Status |
+|---|---|
+| **PS5 FW 11.60** | Live-tested (`v0.1-alpha`) |
+| **Other PS5 Firmwares / PS5 Pro** | Untested |
+| **GTA VI `PPSA38500 v01.002.001`** | Supported & live-tested |
+| **Other GTA VI Title IDs / Patches** | Unsupported (loader rejects mismatched hook signatures) |
+| **Offline Story Mode** | Supported alpha environment |
+| **Online Gameplay** | **Unsupported — Offline Story Mode only** |
+
+> **Release: `v0.1-alpha` (early alpha).** **ML6 Core** + **ML6 Hub** (dedicated **Pause → Settings → MODS** tab with
+> hover descriptions, **14 simultaneous `.g6mod` plugins**, live `.g6patch` toggling, `G6SB v2` 12-slot bridge,
+> `TextDb::Find` custom text hook, Entity Pool reads, 2D HUD rendering, and promise-free weapon delivery)
+> are **live-proven on PS5 FW 11.60** (`67,500+` frames on `pid=152`/`210`, `50,526+` frames / 30+ min continuous
+> Story Mode soak on `pid=344`). **ML6 Mesh** multi-meshlet `.obj → .g6mesh` replacement is **experimental** (see [Known Issues](#known-issues--experimental-features)).
+> Expect crashes. **Offline Story Mode only.**
+
+## What Has and Has Not Been Tested
+
+| Live-tested on PS5 FW 11.60 | Evidence |
+|---|---|
+| **Hub v7 Dedicated `MODS` Tab, 14 Simultaneous Plugins, Hover Descriptions & Live `.g6patch` Toggling** | Live-proven on `pid=152`, `pid=210`, and `pid=344` (`67,500+` frames / `50,526+` frames 30+ min soak, zero crashes): dedicated **`MODS`** tab (`page=0x66473601`) right after `AUDIO` with `MOD LOADER` (14 `.g6mod` plugins + right-panel hover descriptions) + `MOD CONTROLS & PATCHES` (`ext=9/12`), live `.g6patch` revert from Settings (`tog=1`, `rcx=0x4c`), analog R2/L2 trigger suppression, and 4 KiB pipe-safe `ptwalk_write` |
+| **Gravity Gun (`gravity_gun.g6mod` v1.5.2), Promise-Free Inventory Delivery (`0x03914BF0`) & 2D Micro-Font HUD** | Live-proven on `pid=344` (30+ min soak, screenshot verified): `AddWeaponToInventory` (`0x03914BF0`) delivered `LAUNCHER_01` cleanly into `weapon_container` (visible in Longarm slot on L1 Weapon Wheel), `draw2d.h` rendered crosshair + `LOCK OBJ R1 GRAB` banner, `TextDb::Find` custom text hook (`0x6647363D..3F`) served `71` live hits, and levitation worked in-game |
+| **RAGE 9 Unified GPU Allocation (`0x0E7911C0`) & Fresh Bindless `V#` Allocation (`0x0011FFF0`)** | Live-proven on `pid=344` (30+ min, zero crashes): `mesh_importer.g6mod` allocated unified `mtype=0xB, prot=0xF3` GPU buffers + fresh 16-byte bindless `V#` slots (`0x0011FFF0`), swapped verbatim stock `w_lr_speargun` (`152v/94t/2m`) and 1-meshlet custom `.g6mesh` payloads (`56v/84t`, `40v/60t`) with clean restore. *(Multi-meshlet custom swaps remain experimental — see below)* |
+| **Hub v6 Native Settings UI & live plugin ON/OFF toggling** | Live-proven on `pid=115` (`11,108+` frames, zero crashes): `tog=8`, `rcx=0x4c`, `rewind_vice` paused and resumed ticks cleanly when toggled OFF/ON |
+| **RAGE 9 Entity Pool globals** (`0x0D827180`, `0x0DCECE80`, `0x0DCEBCB0`) | Live-confirmed via `gta6_probe.elf` on `pid=95`, `pid=115`, `pid=134`, `pid=210`, `pid=344` (`Veh=332-653/700`, `Ped=120-281/600`, `Obj=2580-9230/27500`) |
+| **Pause UI detection** (`ui_apps.h` `vtbl+0x38`) | Live-confirmed in Hub v6 & v7 (`pauseUi=1` in Pause, `pauseUi=2` in Settings) |
+| Hub **v4** & **v5** with the LAN daemon | Hub v4: ~26 min (`53,983` frames); Hub v5: 9 plugins at once (`15,071+` frames) |
+| Vehicle spawn through `0x06DDD370` (`vehicle_spawner.g6mod`) | Live-confirmed spawning vehicles in Story Mode on PS5 FW 11.60 (`pid=95`) |
+| `gta6_probe` Duo Manager (`0x0C31F340`) | Live-confirmed (`meter=90, level=3` on `pid=95` & `pid=134`) |
+| Object spawn, animation and bone attachment | Through the **standalone** money-spread payload |
+
+| Implemented or host-checked, **experimental or not yet live-tested on PS5** | Notes |
+|---|---|
+| **Multi-meshlet custom 3D `.obj → .g6mesh` rendering (`mesh_importer.g6mod`)** | **Experimental / Known Issue:** verbatim stock clones and 1-meshlet swaps are crash-free, and the split-X 64-bit vertex bit-packing is live-verified, but multi-meshlet custom `.g6mesh` swaps currently trigger an RDNA2 GPU wavefront hang on render (external shader/BVH invariants under active investigation) |
+| **L1 Weapon Wheel detail card title override (`g6_weapon_rename_wheel_ex`)** | Upgraded to patch all 9 `CItemDatabase+0x110` label groups & all `hashes[j]` indices (host-verified); live PS5 verification pending after earlier 5-group test |
+| **Interactive Slider adjustment (`sld`), Action Buttons, `vice_tuner` handling edits, `vice_script_vm` `.g6s` hotkeys & Fiber Mission (`fiber.h`) gameplay** | Registered cleanly (`ext=9/12`) on `pid=210`; host-tested (including live Linux x86-64 fiber & `.g6s` VM execution), interactive gameplay effects pending console confirmation |
+| **`config.ini` persistence across full game relaunch** | Written automatically on Settings toggle by daemon; cross-relaunch restore pending test |
+| `gta6_modloader.elf`: one-shot `/data` and USB loading | |
+| Panic Reset (`L1 + Touchpad`, `SET_TIME_SCALE` `0x06BC4840`) | Needs running script ticks |
+| Gameplay of `gps_multistop`, `rewind_vice`, `npc_crowd_control`, `bullet_time_cinema`, `vice_devtools`, `dev_hud_inspector`, `money_spread_lite` | |
+| `protagonists.h`, `UIPROMPT`, and `/download0/` `fiDeviceRelative` mount (`handling.h`) | Static disassembly |
+
+## Known Issues & Experimental Features
+
+- **Custom 3D `.g6mesh` multi-meshlet swaps (Experimental):** The GPU allocator (`0x0E7911C0`), bindless `V#` slot allocator (`0x0011FFF0`), and split-X 64-bit vertex encoder in `tools/gta6_mesh.py` are live-verified on PS5 FW 11.60, and verbatim stock-drawable clones run with zero crashes. However, swapping in a multi-meshlet custom `.g6mesh` currently causes an RDNA2 GPU wavefront hang (`dbggc_wfdebug` / `Unsignaled CrossQueueBarrier`) when rendered, and held hero weapons use a separate high-detail drawable path still being mapped. Keep `mesh_importer.g6mod` for R&D testing only until this is resolved.
+- **Weapon Wheel detail card label:** `g6_weapon_rename_wheel_ex()` has been upgraded from `eboot.bin` disassembly to patch all 9 `CItemDatabase+0x110` label groups and all `hashes[j]` indices (host-tested, pending next live PS5 verification).
+- **Settings Bridge slot cap:** `G6SB v2` reserves 8 plugin control slots (`[0..7]`) and 4 external/daemon `.g6patch` slots (`[8..11]`). If all 14 example plugins are loaded simultaneously, disable unused slider plugins in `MOD LOADER` to free slots.
+
+## Read This First
+
+- **Offline Story Mode only.** The loader does not detect online play. Using it online risks a ban.
+- **Back up your saves and disable autosave.** Code patches live in RAM and go away when the game closes, but the game can save what a mod changed (position, wanted level, clock, vehicles).
+- **The LAN daemon has no authentication.** TCP:9096 accepts native code and runs it inside the game. By default any device with a private (RFC1918) address can use it. To limit it, list your PC's IPv4 address in `/data/gta6_mods/daemon_peers.txt` before you send the daemon. If that file exists but holds no valid address, or cannot be read, every client is refused. An address list is not authentication: do not run the daemon on a shared or untrusted network.
+- **Installing the Hub briefly stops the game** (`SIGSTOP`). Code is written with DMAP `ptwalk_write` (fallback `mdbg_copyin`), data with `mdbg_copyin` (fallback `kernel_proc_copyin`).
+- **No runtime uninstall.** The hooks stay until the game fully closes.
+- **Do not submit Sony crash reports.** Plugin data lives in the game's coredump scratch buffer (`0x0E068000`) and may end up in the dump.
+- **UI & Native Settings:** Hub v7 injects a dedicated **`MODS`** tab right after `AUDIO` in **Pause → Settings** with native ON/OFF rows, hover descriptions, Int/Float Sliders, and Action Buttons (`MOD LOADER` + `MOD CONTROLS & PATCHES` groups, plus `G6SB v2` 12-slot bridge). In-game plugin menus use Rockstar's Type 1 toast channel (`ui_menu.h`) or `draw2d.h` quads/sprites/micro-font HUD (no ImGui renderer).
+- **186 documented natives** out of **6,828 dumped handlers** in `database/natives_ppsa38500_01002001.json`. Names are behavioral estimates; 24 are marked live-tested and the rest are static disassembly ([reference](docs/NATIVE_REFERENCE.md)).
+- **GTA V / RDR2 parity analysis:** See [`docs/GTAV_PARITY.md`](docs/GTAV_PARITY.md) for what matches ScriptHookV / OpenIV / GoldHEN today and what is statically mapped next.
+- **CI runs on Linux and checks headers, databases and Python tools only.** It does not build or run PS5 binaries.
+- **Two licenses.** The compiled loader ELFs are GPL-3.0; see [Credits & Licensing](#credits--licensing).
+
+---
+
+## Installing Mods (Hub v7)
+
+Requires a jailbroken PS5 with an ELF loader (`elfldr` on TCP `9021`) and Python 3 on your PC (or any PS5 payload sender).
+
+1. Extract the release ZIP.
+2. Copy files to `/data/gta6_mods/` (FTP) or `gta6_mods/` on an exFAT/FAT32 USB drive (`usb0` or `usb1`; scan order is `/data` → `usb0` → `usb1`, and names starting with `_` or `.` are skipped):
+   - `plugins/*.g6mod` (and verified `.g6patch` files) → `gta6_mods/`
+   - `examples/scripts/*.g6s` → `gta6_mods/scripts/` *(optional, for `vice_script_vm.g6mod`)*
+   - `examples/meshes/gravity_gun.g6mesh` → `gta6_mods/meshes/` *(optional / experimental — for ML6 Mesh R&D testing with `mesh_importer.g6mod`)*
+3. Start GTA VI in Story Mode without any standalone hook ELF, then send the loader (we recommend `gta6_modloader_daemon.elf` — it is live-tested, enables live `Settings → MODS` `.g6patch` toggles, persists ON/OFF choices in `/data/gta6_mods/config.ini`, and serves `gta6_push.py` on TCP `9096`; one-shot `gta6_modloader.elf` exits after disk load and is not yet live-tested):
+   ```bash
+   python3 tools/gta6_deploy.py <PS5_IP> loader/gta6_modloader_daemon.elf
+   # Or one-shot disk/USB loader (no LAN port 9096, no config.ini persistence):
+   # python3 tools/gta6_deploy.py <PS5_IP> loader/gta6_modloader.elf
+   ```
+4. Open **Pause → Settings → MODS** (right after `AUDIO`) — your **MOD LOADER** toggles (with hover descriptions) and **MOD CONTROLS & PATCHES** sliders/actions (`8` plugin slots + `4` external/patch slots) live natively inside Rockstar's Settings UI.
+5. **Panic Reset:** hold **L1 + Touchpad** for 120 pad samples (~2–3.5 s). It forces all mods OFF and resets time scale to `1.0`.
+
+Send the loader again after each game launch (when using the daemon, your ON/OFF choices in Settings are automatically saved to `/data/gta6_mods/config.ini`).
+
+---
+
+## Example Plugins
+
+None of these has had its gameplay confirmed on a PS5, except where the status table says otherwise. Sizes come from `gta6_xom_check.py --plugin` and change with each build.
+
+| Plugin | `.text` / RW | Controls | What it does |
+|---|---|---|---|
+| [`hello_toast`](examples/hello_toast/) | 267 / 360 B | L3, then R3 | Toast, sound and rumble. Tutorial code |
+| [`vice_devtools`](examples/vice_devtools/) | 3,563 / 1,760 B | L3 + D-pad Up | Waypoint teleport (no fall protection), wanted level, heal, vehicle boost and body fix, time scale, clock presets, POV, rumble test |
+| [`vehicle_spawner`](examples/vehicle_spawner/) | 2,951 / 1,792 B | L3 + D-pad Right | Queue one of 10 vehicles through `0x06DDD370`, body fix, boost, engine toggle (**live-tested spawning on PS5 FW 11.60**). No cleanup of spawned vehicles |
+| [`npc_crowd_control`](examples/npc_crowd_control/) | 3,347 / 1,504 B | L3 + D-pad Down | Give the focused NPC one task (hands up, stare, flee, attack, clear); infinite ammo toggle |
+| [`gps_multistop`](examples/gps_multistop/) | 4,396 / 1,776 B | Map, R3 + D-pad Down | Queue up to 8 waypoints and route to the next within 35 m of each. Changes normal waypoint behavior while active |
+| [`rewind_vice`](examples/rewind_vice/) | 2,565 / 4,320 B | Hold L3 + D-pad Left | Position and heading rollback, up to 8 s at 2x. Does not restore pitch, roll, damage or world state |
+| [`bullet_time_cinema`](examples/bullet_time_cinema/) | 756 / 880 B | L3 + R1 (hold), L3 then L1, L3 then Square | Slow motion (0.28x), cycle 15 weather hashes, cycle 4 clock presets |
+| [`dev_hud_inspector`](examples/dev_hud_inspector/) | 2,082 / 908 B | L1 then R3, L1 then Triangle | Position, heading, clock, health and wanted readout; log coordinates |
+| [`money_spread_lite`](examples/money_spread_lite/) | 5,034 / 1,976 B | R3 + D-pad Up | Cash poses with attached props and a bill toss. Left stick cancels |
+| [`vice_playground`](examples/vice_playground/) | 4,604 / 9,792 B | `Pause → Settings → MODS` | Hub v7 showcase: native Wanted Stars int slider, Time Scale float slider, 2D crosshair & vehicle pool HUD (`draw2d.h`), Boost Nearby Cars pool action (`pools.h`), and linear Vice Contract mission (`fiber.h`) |
+| [`vice_tuner`](examples/vice_tuner/) | 7,326 / 2,600 B | `Settings → MODS`, R3 + D-pad Right | Live `CHandlingDataMgr` vehicle physics tuner (Top Speed, Mass, Aero Drag multipliers) + dump/restore |
+| [`gravity_gun`](examples/gravity_gun/) | 14,627 / 3,328 B | L1 Wheel or L1 + L3; **hold L2** + R1 Grab, D-pad Up/Down Push/Pull, R2 Launch/Punt, Circle/release L2 Drop, L1+Left Prop, L1+Right Bind/Restore | Half-Life 2 / GTA V Gravity Gun (`v1.5.2`) for GTA VI: promise-free Weapon Wheel auto-give (`0x03914BF0`), all-group `CItemDatabase+0x110` label override (`g6_weapon_rename_wheel_ex`), live-verified 2D HUD (`LOCK OBJ R1 GRAB`), and ray-cylinder levitation/punt physics for cars, peds, and props |
+| [`vice_script_vm`](examples/vice_script_vm/) | 6,074 / 8,288 B | Push `.g6s` scripts or drop in `/data/gta6_mods/scripts/` | Zero-compiler `.g6s` bytecode script VM supporting 4 concurrent scripts with `WAIT`, hotkeys, entity/weather/clock/wanted actions ([syntax](examples/scripts/README.md)) |
+| [`mesh_importer`](examples/mesh_importer/) | 7,798 / 4,280 B | `gta6_push.py <IP> mesh <file.g6mesh>` or `/data/gta6_mods/meshes/` | **Experimental (ML6 Mesh):** live PS5 RAGE 9 `.obj → .g6mesh` GPU buffer & bindless `V#` swapper supporting 4 simultaneous donor slots with 6-frame quiesce, deferred GPU frees, and clean stock revert ([guide](examples/meshes/README.md)) |
+
+Press the first button before the second. Some combinations overlap (`vice_devtools` and `money_spread_lite` both react if L3 and R3 are held with Up), and `bullet_time_cinema` and `vice_devtools` both set the time scale, so the last one wins.
+
+---
+
+## For Mod Developers
+
+Requirements: Python 3.9+, GNU Make and a Unix shell, and the [PS5 payload SDK](https://github.com/ps5-payload-dev/sdk). Host tests also need `clang` or `gcc`. Building is done on Linux; macOS and native Windows are untested.
+
+```bash
+git clone https://github.com/ClumsyPandal1/ML6.git
+cd ML6
+export PS5_PAYLOAD_SDK=/path/to/ps5-payload-sdk
+make
+python3 tests/test_sdk.py
+make bundle
+```
+
+Create a plugin:
+
+```bash
+python3 tools/gta6_new_mod.py my_first_mod --author YourName
+cd my_first_mod
+make
+```
+
+Send `loader/gta6_modloader_daemon.elf` once per game launch (read the security warning above), then rebuild and push on each save:
+
+```bash
+make watch PS5_HOST=<PS5_IP>
+```
+
+[`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) covers the callbacks and RAGE 9 pitfalls.
+
+### SDK headers
+
+`<gta6/sdk.h>` includes all of these except `external_bridge.h` and `script_vm.h` (include those explicitly when needed).
+
+| Header | Contents |
+|---|---|
+| `natives.h` | Typed native wrappers and 15 `G6_WEATHER_*` hashes found in the live `CWeather` table (`SET_WEATHER_TYPE` itself is static-only) |
+| `weapons.h` | Weapon groups, 32-bit weapon hashes (including live `G6_WPN_HASH_SPEARGUN`), promise-free `g6_give_weapon_direct()` (`0x03914BF0`), `CItemInfo`/`CItemDatabase` renaming & Hub v7 custom `TextDb::Find` slots |
+| `protagonists.h` | Jason and Lucia hashes, partner ped, duo meter and level, ped groups |
+| `ui_apps.h` | Is a UI app or the weapon wheel open (`vtbl+0x38`); UIPROMPT |
+| `ui_menu.h` | Text menu over the Type 1 toast |
+| `settings_bridge.h` | Shared Native Settings Bridge (`G6SB v2` at `0x0E0A8000`, 12 slots): bool toggles, int/float sliders & action buttons for plugins & standalone payloads |
+| `external_bridge.h` | Zero-dependency single-header `G6SB v2` client for external standalone PS5 ELF payloads (e.g., frame-gen / FPS unlockers) |
+| `script_vm.h` | Shared `.g6s` bytecode ISA (`G6SC`) & mailbox ABI for `vice_script_vm.g6mod` |
+| `pools.h` | RAGE 9 Entity Pools (`CPed`, `CVehicle`, `CObject`), sector-packed world coords, `fwScriptGuid` handles, per-program Script Globals |
+| `draw2d.h` | 2D screen quads (`0x06B7F960`), textured sprites (`0x06B848F0`), crosshairs, progress bars, 3×5 micro-font & 7-segment HUD |
+| `fiber.h` | x86-64 stackful cooperative Script Fibers (`g6_fiber_wait_ms()`) for linear ScriptHookV-style missions & scripts |
+| `handling.h` | Live `CHandlingDataMgr` (`0x0C57EE48`), FPS/flip globals (`0x0E3BE220`/`0x0E7BBB08`), Tier-1 `fiDeviceRelative` mount (`0x008D3CA0`) |
+| `mesh_swap.h` | **Experimental:** runtime PS5 RAGE 9 custom 3D mesh (`.g6mesh` MSLT + split-X 64-bit quantized VB) unified GPU allocator (`0x0E7911C0`), bindless `V#` allocator (`0x0011FFF0`) & drawable swapper |
+| `sim.h`, `math.h` | Deadlines, RNG, distances, trig and number formatting without libc |
+| `models.h`, `clips.h`, `bones.h` | Asset hashes |
+
+### Tools
+
+```bash
+python3 tools/gta6_hash.py prop_am_com_cash_pile_pocket_01a HURRICANE        # JOAAT-32 and Murmur3-64
+python3 tools/gta6_search.py natives waypoint                                # search the databases
+python3 tools/gta6_mesh.py compile my_gun.obj -o my_gun.g6mesh --donor speargun  # compile any .obj to PS5 .g6mesh
+python3 tools/gta6_mesh.py preset gravity_gun -o examples/meshes/gravity_gun.g6mesh # build bundled HL2 Gravity Gun
+python3 tools/gta6_push.py <PS5_IP> mesh examples/meshes/gravity_gun.g6mesh  # live-inject custom 3D mesh to PS5 GPU!
+python3 tools/gta6_push.py <PS5_IP> script examples/scripts/vice_escape.g6s  # live-push .g6s script to vice_script_vm
+python3 tools/gta6_push.py <PS5_IP> list                                     # list / push / unload / patch / mesh / script / logs / status
+python3 tools/gta6_watch.py <PS5_IP> examples/gps_multistop                  # rebuild, audit, push, tail logs
+python3 tools/gta6_patch.py validate my_tweak.g6patch --eboot eboot.bin      # validate / compile / port .g6patch files
+python3 tools/gta6_deploy.py <PS5_IP> tools/gta6_probe.elf                   # send an ELF to elfldr
+python3 tools/gta6_sdk_doctor.py --eboot /path/to/decrypted_eboot.bin        # full SDK integrity & RVA doctor
+python3 tools/gta6_sigscan.py /path/to/decrypted_eboot.bin                   # 42 signatures; only tried on v01.002.001
+python3 tools/gta6_docgen.py --check                                         # are the generated docs current?
+python3 tools/gta6_bundle.py --check                                         # check build output
+```
+
+`gta6_probe.elf` only reads game memory.
+
+---
+
+## How It Works
+
+Code goes into boot-only `.ctors` initializers that the game does not run again: 16 plugin slots (180 KiB) plus 16 KiB for the Hub, out of 234.45 KiB catalogued by static analysis. Strings, constants and globals go into a 16 KiB RW slice per slot (256 KiB in total), because PS5 code pages cannot be read as data. The loader does not use `ptrace`, `pt_mmap` or `kernel_mprotect`; in our testing those led to texture corruption and crashes.
+
+**Not compatible with the standalone money-spread payload at run time.** Their reserved memory ranges do not overlap, but both use the same hook sites, so the loader refuses to start if those are already patched. VI-Patch and HSgod FPS Unlocker ranges were checked statically; running together has not been tried.
+
+Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md), and [`CHANGELOG.md`](CHANGELOG.md). Generated references: [`docs/NATIVE_REFERENCE.md`](docs/NATIVE_REFERENCE.md) and [`docs/ASSET_REFERENCE.md`](docs/ASSET_REFERENCE.md). To contribute: [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+---
+
+## Development Roadmap
+
+Priorities are driven by hardware testing findings and contributor research (no fixed release dates).
+
+- **`v0.1-alpha` — Foundation (Current):**
+  - Native 16-slot `ptrace`-free plugin runtime (**ML6 Core**) & dedicated `Pause → Settings → MODS` UI (**ML6 Hub v7**)
+  - 22-header C/C++ SDK, 6,828 catalogued / 186 documented natives, 13 CLI tools, `.g6patch` engine, `.g6s` script VM, and 14 bundled plugins
+- **Alpha Stabilization Priorities:**
+  - Complete live PS5 hardware verification across all 14 bundled plugins, `G6SB v2` sliders/actions, `config.ini` cross-relaunch persistence, and `g6_weapon_rename_wheel_ex()`
+  - Community native naming sprint across the 6,828 dumped RAGE 9 handlers (`ADD_BLIP_*`, `SET_ENTITY_INVINCIBLE`, `TASK_GO_TO_COORD`, etc.)
+- **ML6 Mesh Milestones:**
+  - Validate the newly mapped non-meshlet classic Index-Buffer draw path (`geom+0x40 == NULL`, `0x2F1A65`/`0x2F17B5`) & stock-topology morph mode
+  - Resolve multi-meshlet RDNA2 shader invariants (`128`-vertex alignment / `tc <= vc`) and finish held hero weapon drawable mapping
+- **Future Ecosystem & ML6 Studio:**
+  - Additional PS5 firmware and GTA VI game-build porting via `tools/gta6_sigscan.py`
+  - **ML6 Studio** desktop environment for visual plugin management, `.obj` previewing, live console diagnostics, and project scaffolding
+
+---
+
+## Credits & Licensing
+
+Created by **[ClumsyPandali (@ClumsyPandal1)](https://github.com/ClumsyPandal1)** and ML6 contributors.
+
+- **`loader/src/ptwalk.c`** (and `include/gta6/ptwalk.h`) is a port of DMAP page-walk code from **ps5debug-NG by OpenSourcereR**, licensed **GPL-3.0-only**.
+- The compiled PS5 ELF binaries (`gta6_modloader.elf`, `gta6_modloader_daemon.elf`, and `tools/gta6_probe.elf`) link that code and/or the **`ps5-payload-dev/sdk`** runtime (GPL-3.0-or-later), so **the compiled ELFs are GPL-3.0** ([`LICENSE-GPL3`](LICENSE-GPL3)). All repository source and build files ship in the release ZIP; the upstream SDK source is at <https://github.com/ps5-payload-dev/sdk>.
+- SDK headers, examples, tools and databases are **MIT** ([`LICENSE`](LICENSE)), except the two `ptwalk` files above.

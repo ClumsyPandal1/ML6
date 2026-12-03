@@ -1,0 +1,11 @@
+*.o
+*.g6.o
+*.g6.d
+*.bin
+*.elf
+*.g6mod
+loader/src/g6_hub_rt_blob.h
+dist/
+__pycache__/
+*.pyc
+.DS_Store

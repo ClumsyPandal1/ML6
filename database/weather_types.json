@@ -1,0 +1,24 @@
+{
+  "title_id": "PPSA38500",
+  "version": "01.002.001",
+  "source": "Live PS5 memory read of CWeather::ms_WeatherTypes (0x0D796A38, stride 0x38) and ms_NumWeatherTypes (0x0D796A00)",
+  "total_live_weather_types": 168,
+  "note": "GTA VI uses RAGE 9 / RDR2-derived weather names (SUNNY, FOG, HURRICANE, HIGHPRESSURE, OVERCASTDARK) rather than GTA V names (EXTRASUNNY, FOGGY). These 15 hashes were found in the live CWeather table; that shows table membership only. SET_WEATHER_TYPE (0x06BC52E0) itself is static-only: no weather change has been confirmed on a PS5. The raw dump is not in the repository, and 11 of the 15 hashes do not occur in eboot.bin.",
+  "verified_presets": [
+    { "index": 0,  "name": "HIGHPRESSURE",  "joaat": "0xf5a87b65" },
+    { "index": 1,  "name": "SUNNY",         "joaat": "0x614a1f91" },
+    { "index": 2,  "name": "MISTY",         "joaat": "0x5974e8e5" },
+    { "index": 3,  "name": "FOG",           "joaat": "0xd61bde01" },
+    { "index": 4,  "name": "CLOUDS",        "joaat": "0x30fdaf5c" },
+    { "index": 5,  "name": "OVERCAST",      "joaat": "0xbb898d2d" },
+    { "index": 6,  "name": "OVERCASTDARK",  "joaat": "0x19d4f1d9" },
+    { "index": 7,  "name": "DRIZZLE",       "joaat": "0x995c7f44" },
+    { "index": 8,  "name": "RAIN",          "joaat": "0x54a69840" },
+    { "index": 9,  "name": "THUNDER",       "joaat": "0xb677829f" },
+    { "index": 10, "name": "THUNDERSTORM",  "joaat": "0x7c1c4a13" },
+    { "index": 11, "name": "HURRICANE",     "joaat": "0x320d0951" },
+    { "index": 12, "name": "SHOWER",        "joaat": "0xe72679d5" },
+    { "index": 13, "name": "HAIL",          "joaat": "0x75a9e268" },
+    { "index": 14, "name": "SANDSTORM",     "joaat": "0xb17f6111" }
+  ]
+}

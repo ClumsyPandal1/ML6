@@ -1,0 +1,31 @@
+# Midnight Getaway Contract — Zero-Compiler Custom Mission in Plain Text (.g6s)!
+# Demonstrates multi-stage mission flow running natively on GTA VI's script thread stack.
+
+name "Midnight Getaway"
+hotkey L1 + SQUARE
+
+toast "MIDNIGHT GETAWAY" "Stage 1: Storm rolling in! Move 30m to the drop!" 4.0
+hud "STAGE 1 MOVE 30M" 4000
+sound 0xB18082D7
+clock 23 30
+weather THUNDER
+mark_pos
+waypoint_offset 0 60
+wait_move 30 90
+
+clear_waypoint
+wanted 3
+toast "MIDNIGHT GETAWAY" "Stage 2: Cops spotted you! Survive 10s of heat!" 4.0
+hud "STAGE 2 SURVIVE 10S" 10000
+sound 0xB18082D7
+rumble 200 220
+wait 10000
+
+wanted 0
+health 200
+weather CLEAR
+clock 8 0
+sound 0xB18082D7
+toast "CONTRACT PASSED" "Sunrise & heat cleared! Custom .g6s mission complete!" 4.5
+hud "CONTRACT PASSED" 3000
+end

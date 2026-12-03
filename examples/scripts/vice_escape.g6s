@@ -1,0 +1,18 @@
+# Vice Quick Escape — Zero-Compiler .g6s Sample Script
+# Drop into /data/gta6_mods/scripts/ (with vice_script_vm.g6mod loaded)
+# or push live: python3 tools/gta6_push.py <PS5_IP> script examples/scripts/vice_escape.g6s
+
+name "Vice Quick Escape"
+hotkey L1 + CIRCLE
+
+toast "QUICK ESCAPE" "Clearing cops, healing, fixing ride & boosting!" 3.5
+hud "QUICK ESCAPE ACTIVE" 2500
+sound 0xB18082D7
+rumble 160 210
+wanted 0
+health 200
+fix_veh
+veh_speed 42
+wait 600
+toast "ESCAPE" "All clear — enjoy Vice City!" 2.5
+end
