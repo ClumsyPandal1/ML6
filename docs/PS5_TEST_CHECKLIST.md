@@ -2,7 +2,7 @@
 
 Use this checklist on your TV to verify every feature of **ML6 Core + ML6 Hub (v7)** end-to-end before tagging a release.
 
-> **Before starting:** Stay in **Offline Story Mode**, disable autosave, and back up your save.
+> **Before starting:** Load into **Story Mode**, disable autosave, and back up your save.
 
 ---
 

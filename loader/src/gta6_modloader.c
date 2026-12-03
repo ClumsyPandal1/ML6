@@ -904,7 +904,7 @@ static int install_g6patch_buf(pid_t pid, uint64_t base, const char *text, size_
                                 g_patches, g_patch_count, msg, msg_sz) != 0)
         return -1;
 
-    int want_on = force_apply ? 1 : config_lookup_enabled("patch", parsed.id, parsed.default_on);
+    int want_on = force_apply ? 1 : config_lookup_enabled("patch", parsed.id, 0);
     if (want_on) {
         if (apply_or_revert_patch_mem(pid, base, &parsed, 1, msg, msg_sz) != 0) return -1;
     } else {
@@ -1437,7 +1437,7 @@ static int load_plugin_into_slot(pid_t pid, uint64_t base, uint32_t slot_idx, ui
     }
 
     if (!start_enabled) {
-        snprintf(msg, msg_sz, "OK: loaded '%s' OFF (config.ini) in slot %u (.text=%zu/%u B, rw=%zu/%u B)",
+        snprintf(msg, msg_sz, "OK: loaded '%s' OFF in slot %u (.text=%zu/%u B, rw=%zu/%u B)",
                  slug, slot_idx, code_cur, mem->code_size, got_cur, mem->bss_size);
         return 0;
     }
@@ -1603,7 +1603,7 @@ static int scan_and_load_dir(pid_t pid, uint64_t base, const char *dir_path) {
                         printf("[gta6-modloader] '%s' unchanged -> keeping state\n", slug);
                         loaded++;
                     } else {
-                        int want_on = config_lookup_enabled("plugin", slug, 1);
+                        int want_on = config_lookup_enabled("plugin", slug, 0);
                         char msg[192] = {0};
                         int rc = place_plugin(pid, base, slug, buf, (size_t)st.st_size, want_on, msg, sizeof(msg));
                         if (rc == 0) loaded++;
@@ -2240,10 +2240,11 @@ static void run_lan_daemon(pid_t pid, uint64_t base) {
                 snprintf(resp, sizeof(resp), "ERR: bad name\n");
             } else if (cmd == 1 /* PUSH .g6mod */ && (name_len == 0 || pay_len == 0)) {
                 snprintf(resp, sizeof(resp), "ERR: push needs a name and a payload\n");
-            } else if (cmd == 1 /* PUSH .g6mod */) {
+            } else if (cmd == 1 /* PUSH .g6mod (hdr[5] bit 0 = start OFF) */) {
                 uint8_t *buf = (uint8_t *)malloc(pay_len);
+                int start_on = (hdr[5] & 1u) ? 0 : 1;
                 if (buf && read_exact(cli, buf, pay_len, deadline) == 0) {
-                    place_plugin(pid, base, slug, buf, pay_len, 1, resp, sizeof(resp));
+                    place_plugin(pid, base, slug, buf, pay_len, start_on, resp, sizeof(resp));
                 } else {
                     snprintf(resp, sizeof(resp), "ERR: failed reading payload\n");
                 }

@@ -37,15 +37,14 @@ Built around a shared split-section plugin runtime, ML6 lets developers build ga
 | **Other PS5 Firmwares / PS5 Pro** | Untested |
 | **GTA VI `PPSA38500 v01.002.001`** | Supported & live-tested |
 | **Other GTA VI Title IDs / Patches** | Unsupported (loader rejects mismatched hook signatures) |
-| **Offline Story Mode** | Supported alpha environment |
-| **Online Gameplay** | **Unsupported — Offline Story Mode only** |
+| **Story Mode** | Supported alpha environment |
 
 > **Release: `v0.1-alpha` (early alpha).** **ML6 Core** + **ML6 Hub** (dedicated **Pause → Settings → MODS** tab with
 > hover descriptions, **14 simultaneous `.g6mod` plugins**, live `.g6patch` toggling, `G6SB v2` 12-slot bridge,
 > `TextDb::Find` custom text hook, Entity Pool reads, 2D HUD rendering, and promise-free weapon delivery)
 > are **live-proven on PS5 FW 11.60** (`67,500+` frames on `pid=152`/`210`, `50,526+` frames / 30+ min continuous
 > Story Mode soak on `pid=344`). **ML6 Mesh** multi-meshlet `.obj → .g6mesh` replacement is **experimental** (see [Known Issues](#known-issues--experimental-features)).
-> Expect crashes. **Offline Story Mode only.**
+> Expect crashes. Back up your saves and disable autosave before testing.
 
 ## What Has and Has Not Been Tested
 
@@ -81,7 +80,7 @@ Built around a shared split-section plugin runtime, ML6 lets developers build ga
 
 ## Read This First
 
-- **Offline Story Mode only.** The loader does not detect online play. Using it online risks a ban.
+- **Mods start OFF by default.** Plugins and `.g6patch` files discovered in `/data/gta6_mods/` or USB load in the `OFF` state first — open **Pause → Settings → MODS** to enable the ones you want (and ML6 Core remembers your choices in `config.ini`).
 - **Back up your saves and disable autosave.** Code patches live in RAM and go away when the game closes, but the game can save what a mod changed (position, wanted level, clock, vehicles).
 - **The LAN daemon has no authentication.** TCP:9096 accepts native code and runs it inside the game. By default any device with a private (RFC1918) address can use it. To limit it, list your PC's IPv4 address in `/data/gta6_mods/daemon_peers.txt` before you send the daemon. If that file exists but holds no valid address, or cannot be read, every client is refused. An address list is not authentication: do not run the daemon on a shared or untrusted network.
 - **Installing the Hub briefly stops the game** (`SIGSTOP`). Code is written with DMAP `ptwalk_write` (fallback `mdbg_copyin`), data with `mdbg_copyin` (fallback `kernel_proc_copyin`).

@@ -62,12 +62,12 @@ def exit_code(text: str) -> int:
     return 3 if text.startswith("WARN") else 0
 
 
-def send_cmd(host: str, port: int, cmd: int, name: str = "", payload: bytes = b"") -> int:
+def send_cmd(host: str, port: int, cmd: int, name: str = "", payload: bytes = b"", flags: int = 0) -> int:
     name_b = name.encode("utf-8")
     if len(name_b) > 31:  # g6_slot_t.slug is 32 bytes
         print("ERR: mod name too long (max 31 bytes)", file=sys.stderr)
         return 2
-    hdr = struct.pack("<4sB3xII", PROTO_MAGIC, cmd, len(name_b), len(payload))
+    hdr = struct.pack("<4sBB2xII", PROTO_MAGIC, cmd, flags & 0xFF, len(name_b), len(payload))
     with socket.create_connection((host, port), timeout=10.0) as s:
         s.settimeout(120.0 if cmd == CMD_RELOAD_DISK else 15.0)
         out = bytearray()
@@ -106,6 +106,7 @@ def main() -> int:
     ap.add_argument("action", choices=["push", "unload", "patch", "unpatch", "patches", "script", "mesh", "unmesh", "list", "status", "reload-disk", "logs", "quit"])
     ap.add_argument("target", nargs="?", default="", help=".g6mod/.g6patch/.g6s/.g6mesh path or mod/patch name")
     ap.add_argument("--port", type=port_number, default=os.environ.get("PS5_MOD_PORT", "9096"))
+    ap.add_argument("--off", action="store_true", help="Load pushed .g6mod in OFF (disabled) state until enabled in Settings -> MODS")
     args = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")  # Windows code pages cannot print every log byte
@@ -134,7 +135,7 @@ def main() -> int:
             if len(payload) > MAX_PAYLOAD:
                 print(f"ERR: {p} is {len(payload):,} B (daemon limit {MAX_PAYLOAD:,} B)", file=sys.stderr)
                 return 2
-            return send_cmd(args.host, args.port, CMD_PUSH, p.stem, payload)
+            return send_cmd(args.host, args.port, CMD_PUSH, p.stem, payload, flags=(1 if args.off else 0))
         elif args.action == "unload":
             if not args.target:
                 print("ERR: specify mod name to unload", file=sys.stderr)

@@ -31,6 +31,6 @@ Paste output of:
 ```
 
 ## Checklist
-- [ ] Running in **Offline Story Mode** only
+- [ ] Running in **Story Mode** on `PPSA38500 v01.002.001`
 - [ ] No standalone hook ELF (e.g., standalone Money Spread) loaded in the same session
 - [ ] Did NOT submit a Sony crash report

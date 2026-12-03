@@ -15,7 +15,7 @@ export PS5_PAYLOAD_SDK=/path/to/ps5-payload-sdk
 export PS5_HOST=192.168.1.50    # your PS5's address
 ```
 
-Offline Story Mode only. Back up your saves and disable autosave.
+Back up your saves and disable autosave before testing.
 
 ---
 
