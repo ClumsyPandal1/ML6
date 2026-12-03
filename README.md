@@ -1,7 +1,5 @@
 # ML6 — Native GTA VI Modding Framework (`v0.1-alpha`)
 
-**Made by ClumsyPandali**
-
 **ML6** is an open-source, `ptrace`-free native modding framework, developer SDK, and RAGE 9 research ecosystem for **Grand Theft Auto VI** on jailbroken PlayStation 5 (`PPSA38500 v01.002.001`).
 
 Built around a shared split-section plugin runtime, ML6 lets developers build gameplay mods, engine extensions, native UI controls, scripts, and custom assets without shipping a conflicting standalone payload for every mod — while players manage everything directly inside Rockstar's native **Pause → Settings → MODS** menu.
