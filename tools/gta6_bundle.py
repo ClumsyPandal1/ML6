@@ -5,7 +5,7 @@ gta6_bundle.py — Verify & package a ready-to-publish ML6 release archive.
 Checks existing build output:
   1. Hub v7 blob entry-point offsets (pad@0x00, str_get@0xA0, script@0xC0, text_find@0x100,
      settings_pop@0x180, settings_tab@0x240), and that both loader ELFs embed that blob
-  2. The structural XOM audit of all 14 .g6mod plugins
+  2. The structural XOM audit of all 16 .g6mod plugins
 It does not rebuild anything, so it cannot tell whether a plugin is older than its source: run
 `make bundle`, which builds first.
 
@@ -48,6 +48,8 @@ REQUIRED_PLUGINS = [
     "examples/gravity_gun/gravity_gun.g6mod",
     "examples/vice_script_vm/vice_script_vm.g6mod",
     "examples/mesh_importer/mesh_importer.g6mod",
+    "examples/vice_car_hud/vice_car_hud.g6mod",
+    "examples/no_crash_slowmo/no_crash_slowmo.g6mod",
 ]
 
 REQUIRED_HEADERS = [

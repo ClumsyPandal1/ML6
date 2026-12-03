@@ -107,6 +107,7 @@ typedef struct {
     uint32_t          active_dict, active_clip;
     volatile uint32_t left_stick_moving;
     volatile uint32_t req_pose; /* 0 = none, 1..8 = pose_id + 1 */
+    volatile uint32_t pad_allow_quick;
 } spread_t;
 
 static spread_t g_ms;
@@ -120,7 +121,8 @@ static void delete_prop_safe(const gta6_api_t *api, gta6_handle_t h) {
     if (g6_handle_to_entity(api, &h) != 0ULL) {
         g6_set_entity_visible(api, h, 0);
         g6_set_entity_coords(api, h, 0.0f, 0.0f, -500.0f);
-        api->nat(G6_NAT_DELETE_ENTITY, &h);
+        api->nat(G6_NAT_DELETE_OBJECT, &h);
+        if (h.lo != 0ULL) api->nat(G6_NAT_DELETE_ENTITY, &h);
     }
 }
 
@@ -340,14 +342,11 @@ static int ms_find_cb(uint64_t ent, uint32_t idx, void *user) {
     return 0;
 }
 
-static void exec_p0(int d, void *u) { (void)d; start_pose((spread_t *)u, 0u); }
-static void exec_p1(int d, void *u) { (void)d; start_pose((spread_t *)u, 1u); }
-static void exec_p2(int d, void *u) { (void)d; start_pose((spread_t *)u, 2u); }
-static void exec_p3(int d, void *u) { (void)d; start_pose((spread_t *)u, 3u); }
-static void exec_p4(int d, void *u) { (void)d; start_pose((spread_t *)u, 4u); }
-static void exec_p5(int d, void *u) { (void)d; start_pose((spread_t *)u, 5u); }
-static void exec_p6(int d, void *u) { (void)d; start_pose((spread_t *)u, 6u); }
-static void exec_p7(int d, void *u) { (void)d; start_pose((spread_t *)u, 7u); }
+static void exec_pose(int d, void *u) {
+    (void)d;
+    spread_t *ms = (spread_t *)u;
+    start_pose(ms, ms->menu.sel);
+}
 
 static const char *get_prop_val(void *u) {
     return MS_PROPS[((spread_t *)u)->prop_style % MS_NUM_PROPS].label;
@@ -361,17 +360,21 @@ static const char *get_fp_val(void *u) { return ((spread_t *)u)->auto_fp ? "ON" 
 static void exec_fp(int d, void *u) { (void)d; ((spread_t *)u)->auto_fp ^= 1u; }
 
 static const g6_menu_item_t ITEMS[] = {
-    { "In-Face 7-Bill Flex",   NULL,         exec_p0   },
-    { "Dual 10-Bill Flex",     NULL,         exec_p1   },
-    { "Dual Face Spread",      NULL,         exec_p2   },
-    { "Dual Cash Clap",        NULL,         exec_p3   },
-    { "Wipe Tears w/ Cash",    NULL,         exec_p4   },
-    { "Money Phone (Brick)",   NULL,         exec_p5   },
-    { "Selfie Flex (L-Hand)",  NULL,         exec_p6   },
-    { "10-Bill Make It Rain",  NULL,         exec_p7   },
+    { "In-Face 7-Bill Flex",   NULL,         exec_pose },
+    { "Dual 10-Bill Flex",     NULL,         exec_pose },
+    { "Dual Face Spread",      NULL,         exec_pose },
+    { "Dual Cash Clap",        NULL,         exec_pose },
+    { "Wipe Tears w/ Cash",    NULL,         exec_pose },
+    { "Money Phone (Brick)",   NULL,         exec_pose },
+    { "Selfie Flex (L-Hand)",  NULL,         exec_pose },
+    { "10-Bill Make It Rain",  NULL,         exec_pose },
     { "Prop Style: ",          get_prop_val, exec_prop },
     { "Auto 1st-Person: ",     get_fp_val,   exec_fp   },
 };
+
+static __attribute__((noinline)) void ms_toast(const gta6_api_t *api, const char *b) {
+    if (g6_ui_owner(api) == G6_HUB_UI_OWNER_FREE) gta6_toast_show(api, "MONEY SPREAD", b, 2.5f);
+}
 
 static int on_init(const gta6_api_t *api, void **ctx) {
     api->memset_fn(&g_ms, 0, sizeof(g_ms));
@@ -381,7 +384,7 @@ static int on_init(const gta6_api_t *api, void **ctx) {
                  ITEMS, (uint32_t)(sizeof(ITEMS) / sizeof(ITEMS[0])),
                  G6_BTN_R3, G6_BTN_UP, &g_ms);
     *ctx = &g_ms;
-    api->log("[money_spread] v2.0.0 OG ready (R3+Up Menu, L2+R1 In-Face Flex, L2+L1 Dual Flex)");
+    api->log("[money_spread] v2.1.0 OG ready (R3+Up Menu, L2+R1 In-Face Flex, L2+L1 Dual Flex)");
     return 0;
 }
 
@@ -391,8 +394,9 @@ static void on_pad(const gta6_api_t *api, gta6_pad_t *pad, void *ctx) {
     uint32_t mv = ((uint32_t)(pad->lx - 60u) > 136u) | ((uint32_t)(pad->ly - 60u) > 136u);
     __atomic_store_n(&ms->left_stick_moving, mv, __ATOMIC_RELEASE);
     g6_menu_pad(&ms->menu, pad);
-    /* OG Quick-Flex hotkeys when menu is closed: L2+R1 = In-Face Flex, L2+L1 = Dual 10-Bill Flex */
-    if (!ms->menu.open && pad->connected && (pad->buttons & G6_BTN_L2)) {
+    /* OG Quick-Flex hotkeys when on foot & unarmed (or stopping active flex): L2+R1 / L2+L1 */
+    if (!ms->menu.open && pad->connected && (pad->prev_buttons & G6_BTN_L2) &&
+        __atomic_load_n(&ms->pad_allow_quick, __ATOMIC_ACQUIRE)) {
         if (pad->pressed & G6_BTN_R1) {
             __atomic_store_n(&ms->req_pose, 1u, __ATOMIC_RELEASE);
             pad->suppress_mask |= G6_BTN_R1;
@@ -409,6 +413,7 @@ static void on_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
 
     uint32_t moving = __atomic_load_n(&ms->left_stick_moving, __ATOMIC_ACQUIRE);
     if (fr->ped_dead || fr->local_ped == 0ULL) {
+        __atomic_store_n(&ms->pad_allow_quick, 0u, __ATOMIC_RELEASE);
         stop_spread(ms, 0);
         cleanup_thrown(ms);
         return;
@@ -416,13 +421,22 @@ static void on_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
 
     gta6_handle_t cur_ped = g6_player_ped_id(api);
     if (ms->player.lo != 0ULL && (cur_ped.lo != ms->player.lo || cur_ped.hi != ms->player.hi)) {
+        __atomic_store_n(&ms->pad_allow_quick, 0u, __ATOMIC_RELEASE);
         stop_spread(ms, 0);
         cleanup_thrown(ms);
         ms->player = (gta6_handle_t){ 0ULL, 0ULL };
         return;
     }
 
-    if (fr->paused) return;
+    if (fr->paused) {
+        __atomic_store_n(&ms->pad_allow_quick, 0u, __ATOMIC_RELEASE);
+        return;
+    }
+
+    int on_foot = (cur_ped.lo != 0ULL) && ((api->nat(G6_NAT_IS_PED_ON_FOOT, &cur_ped) & 1ULL) != 0ULL);
+    int unarmed = (cur_ped.lo != 0ULL) && (g6_get_selected_ped_weapon(api, cur_ped) == G6_WPN_HASH_UNARMED);
+    int allow   = on_foot && (ms->state != 0u || unarmed);
+    __atomic_store_n(&ms->pad_allow_quick, allow ? 1u : 0u, __ATOMIC_RELEASE);
 
     uint32_t req = __atomic_exchange_n(&ms->req_pose, 0u, __ATOMIC_ACQ_REL);
     if (req != 0u) {
@@ -430,7 +444,7 @@ static void on_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
         if (ms->state == 3u && ms->pose_id == pid && !ms->closing) {
             ms->closing = 1u;
             ms->close_start = ms->fx_ticks;
-        } else {
+        } else if (allow) {
             start_pose(ms, pid);
         }
     }
@@ -444,8 +458,7 @@ static void on_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
     if (ms->state == 1u) {
         if (++ms->wait_ticks >= 180u) {
             stop_spread(ms, 0);
-            if (g6_ui_owner(api) == G6_HUB_UI_OWNER_FREE)
-                gta6_toast_show(api, "MONEY SPREAD", "Asset loading timed out.", 2.5f);
+            ms_toast(api, "Asset loading timed out.");
             return;
         }
         if (api->nat1(G6_NAT_HAS_MODEL_LOADED, ms->active_model) &&
@@ -485,8 +498,7 @@ static void on_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
                 ms->inflight = 0u;
             } else if (ms->wait_ticks > 35u) {
                 stop_spread(ms, 0);
-                if (g6_ui_owner(api) == G6_HUB_UI_OWNER_FREE)
-                    gta6_toast_show(api, "MONEY SPREAD", "Prop spawn timed out.", 2.5f);
+                ms_toast(api, "Prop spawn timed out.");
                 return;
             }
             if (ms->spawned >= ms->target_n) {
@@ -568,7 +580,7 @@ static void on_unload(const gta6_api_t *api, void *ctx) {
 
 G6MOD_DEFINE(
     .name        = "Money Spread",
-    .version     = "2.0.0",
+    .version     = "2.1.0",
     .author      = "ClumsyPandal1",
     .description = "OG 8-pose viral cash flex (In-Face, Dual 10-Bill, Wipe Tears, Money Phone, Make It Rain) + 5 props! R3+Up or L2+R1/L1.",
     .on_init     = on_init,

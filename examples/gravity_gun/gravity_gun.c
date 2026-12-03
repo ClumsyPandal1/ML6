@@ -483,19 +483,19 @@ static void gg_pad(const gta6_api_t *api, gta6_pad_t *pad, void *ctx) {
     st->prev_r2 = pad->r2;
 
     /* Quick arm/disarm combo: hold L1 + tap L3 */
-    if ((pad->buttons & G6_BTN_L1) && (pad->pressed & G6_BTN_L3)) {
+    if ((pad->prev_buttons & G6_BTN_L1) && (pad->pressed & G6_BTN_L3)) {
         __atomic_store_n(&st->req_toggle_arm, 1u, __ATOMIC_RELEASE);
         pad->suppress_mask |= G6_BTN_L3;
         return;
     }
     /* Weapon Wheel slot bind/unbind (or re-give Gravity Gun): hold L1 + tap D-Pad Right */
-    if ((pad->buttons & G6_BTN_L1) && (pad->pressed & G6_BTN_RIGHT)) {
+    if ((pad->prev_buttons & G6_BTN_L1) && (pad->pressed & G6_BTN_RIGHT)) {
         __atomic_store_n(&st->req_bind_wheel, 1u, __ATOMIC_RELEASE);
         pad->suppress_mask |= G6_BTN_RIGHT;
         return;
     }
     /* Cycle handheld 3D Gravity Gun prop model: hold L1 + tap D-Pad Left */
-    if ((pad->buttons & G6_BTN_L1) && (pad->pressed & G6_BTN_LEFT)) {
+    if ((pad->prev_buttons & G6_BTN_L1) && (pad->pressed & G6_BTN_LEFT)) {
         __atomic_store_n(&st->req_cycle_model, 1u, __ATOMIC_RELEASE);
         pad->suppress_mask |= G6_BTN_LEFT;
         return;
@@ -560,6 +560,11 @@ static void gg_log_wpn(const gta6_api_t *api, const char *msg, uint32_t wh, uint
     api->log(buf);
 }
 
+static __attribute__((noinline)) void gg_toast(const gta6_api_t *api,
+                                                const char *t, const char *b, float sec) {
+    if (g6_ui_owner(api) == G6_HUB_UI_OWNER_FREE) gta6_toast_show(api, t, b, sec);
+}
+
 static void gg_finish_wheel_equip(const gta6_api_t *api, gg_state_t *st,
                                   uint64_t ped_ptr, gta6_handle_t me, uint32_t wh) {
     int n_lbl = gg_apply_wheel_identity(api, st, wh);
@@ -567,8 +572,8 @@ static void gg_finish_wheel_equip(const gta6_api_t *api, gg_state_t *st,
     g6_set_current_ped_weapon(api, me, wh, 1);
     st->equip_grace_ticks = 45u;
     gg_log_wpn(api, "[gravity_gun] COMMITTED", wh, where, n_lbl);
-    gta6_toast_show(api, "GRAVITY GUN EQUIPPED",
-                    "Now on L1 Weapon Wheel! L2+R1 Grab, R2 Launch/Punt.", 4.5f);
+    gg_toast(api, "GRAVITY GUN EQUIPPED",
+             "Now on L1 Weapon Wheel! L2+R1 Grab, R2 Launch/Punt.", 4.5f);
 }
 
 static void gg_try_give_native_wheel(const gta6_api_t *api, gg_state_t *st,
@@ -627,6 +632,50 @@ static void gg_try_give_native_wheel(const gta6_api_t *api, gg_state_t *st,
     api->log("[gravity_gun] no free weapon_container donor; hold any gun + L1+Right (or L1+L3)!");
 }
 
+static __attribute__((noinline)) void gg_force(const gta6_api_t *api, gta6_handle_t h,
+                                                float fx, float fy, float fz) {
+    g6_apply_force_to_entity(api, h, 1, fx, fy, fz,
+                             0.0f, 0.0f, 0.0f, 0, 0, 0, 1, 0, 1);
+}
+
+static __attribute__((noinline)) void gg_sync_flt(uint64_t base, int idx, uint32_t *last_seq,
+                                                   float lo, float hi, float *dst1, float *dst2) {
+    if (idx < 0) return;
+    float v = 0.0f; uint32_t seq = 0u;
+    if (g6_settings_read_float(base, idx, &v, &seq) == 0 && seq != *last_seq) {
+        *last_seq = seq;
+        if (v >= lo && v <= hi) { *dst1 = v; if (dst2) *dst2 = v; }
+    }
+}
+
+static __attribute__((noinline)) void gg_banner(const gta6_api_t *api, const char *s,
+                                                float cy, float ch_h, int r, int g, int b, int a) {
+    uint32_t len = 0u;
+    while (s[len] != '\0' && len < 24u) len++;
+    if (len == 0u) return;
+    float row_h = ch_h * 0.2f, cw = row_h * 0.5625f, adv = cw * 4.0f;
+    float tw = (float)len * adv - cw;
+    g6_draw_rect(api, 0.5f, cy, tw + 0.018f, ch_h + 0.010f, 10, 12, 20, 210);
+    float x = 0.5f - tw * 0.5f, y0 = cy - ch_h * 0.5f;
+#pragma clang loop unroll(disable)
+    for (uint32_t i = 0u; i < len; ++i, x += adv) {
+        uint16_t mask = (s[i] == ' ') ? 0u : g6_draw_micro_mask(s[i]);
+        if (mask == 0u) continue;
+        float py = y0 + 0.5f * row_h;
+#pragma clang loop unroll(disable)
+        for (uint32_t row = 0u; row < 5u; ++row, py += row_h) {
+            uint32_t col = 0u;
+            while (col < 3u) {
+                if (!((mask >> (row * 3u + col)) & 1u)) { col++; continue; }
+                uint32_t c0 = col;
+                while (col < 3u && ((mask >> (row * 3u + col)) & 1u)) col++;
+                g6_draw_rect(api, x + (float)(col + c0) * (0.5f * cw), py,
+                             (float)(col - c0) * cw, row_h, r, g, b, a);
+            }
+        }
+    }
+}
+
 static void gg_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
     gg_state_t *st = (gg_state_t *)ctx;
     uint64_t base = api->eboot_base;
@@ -634,40 +683,22 @@ static void gg_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
     /* Sync Settings -> MOD OPTIONS controls */
     if (st->tg_armed >= 0) {
         uint32_t seq = 0u;
-        int v = g6_settings_read_toggle(base, st->tg_armed, &seq);
-        if (v >= 0 && seq != st->seq_armed) {
+        int32_t iv = 0;
+        if (g6_settings_read_int(base, st->tg_armed, &iv, &seq) == 0 && seq != st->seq_armed) {
             st->seq_armed = seq;
             st->wheel_bound_hash = 0u; /* explicit Settings toggle enters manual mode */
-            gg_set_armed(api, st, v ? 1u : 0u);
+            gg_set_armed(api, st, iv ? 1u : 0u);
         }
     }
-    if (st->sl_power >= 0) {
-        float pwr = 75.0f; uint32_t seq = 0u;
-        if (g6_settings_read_float(base, st->sl_power, &pwr, &seq) == 0 && seq != st->seq_power) {
-            st->seq_power = seq;
-            if (pwr >= 15.0f && pwr <= 220.0f) st->launch_speed = pwr;
-        }
-    }
-    if (st->sl_dist >= 0) {
-        float dst = 9.0f; uint32_t seq = 0u;
-        if (g6_settings_read_float(base, st->sl_dist, &dst, &seq) == 0 && seq != st->seq_dist) {
-            st->seq_dist = seq;
-            if (dst >= 4.0f && dst <= 30.0f) { st->pref_hold_dist = dst; st->hold_dist = dst; }
-        }
-    }
-    if (st->sl_range >= 0) {
-        float rng = 55.0f; uint32_t seq = 0u;
-        if (g6_settings_read_float(base, st->sl_range, &rng, &seq) == 0 && seq != st->seq_range) {
-            st->seq_range = seq;
-            if (rng >= 15.0f && rng <= 100.0f) st->lock_range = rng;
-        }
-    }
+    gg_sync_flt(base, st->sl_power, &st->seq_power, 15.0f, 220.0f, &st->launch_speed, (float *)0);
+    gg_sync_flt(base, st->sl_dist,  &st->seq_dist,   4.0f,  30.0f, &st->pref_hold_dist, &st->hold_dist);
+    gg_sync_flt(base, st->sl_range, &st->seq_range, 15.0f, 100.0f, &st->lock_range, (float *)0);
     if (st->tg_hud >= 0) {
         uint32_t seq = 0u;
-        int v = g6_settings_read_toggle(base, st->tg_hud, &seq);
-        if (v >= 0 && seq != st->seq_hud) {
+        int32_t iv = 0;
+        if (g6_settings_read_int(base, st->tg_hud, &iv, &seq) == 0 && seq != st->seq_hud) {
             st->seq_hud = seq;
-            st->hud_on = v ? 1u : 0u;
+            st->hud_on = iv ? 1u : 0u;
         }
     }
 
@@ -725,9 +756,9 @@ static void gg_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
         uint32_t next = __atomic_load_n(&st->armed, __ATOMIC_RELAXED) ? 0u : 1u;
         gg_set_armed(api, st, next);
         api->play_sound_fe(0xB18082D7u, "FRONTEND_MENU_SOUNDS");
-        gta6_toast_show(api, "GRAVITY GUN",
-                        next ? "ARMED! L2+R1 Grab, R2 Launch/Punt, L1+Left 3D Model." : "Disarmed.",
-                        3.0f);
+        gg_toast(api, "GRAVITY GUN",
+                 next ? "ARMED! L2+R1 Grab, R2 Launch/Punt, L1+Left 3D Model." : "Disarmed.",
+                 3.0f);
     }
 
     /* Handle L1+D-Pad Left: cycle 3D handheld model */
@@ -735,7 +766,7 @@ static void gg_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
         st->model_idx = (st->model_idx + 1u) % 6u;
         gg_destroy_prop(api, st);
         api->play_sound_fe(0xB18082D7u, "FRONTEND_MENU_SOUNDS");
-        gta6_toast_show(api, "GRAVITY GUN MODEL", GG_MODELS[st->model_idx].label, 2.5f);
+        gg_toast(api, "GRAVITY GUN MODEL", GG_MODELS[st->model_idx].label, 2.5f);
     }
 
     /* Handle L1+D-Pad Right: bind active gun, or give & equip native GRAVITY GUN if unarmed */
@@ -755,14 +786,14 @@ static void gg_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
             st->wheel_bound_hash = 0u;
             st->equip_grace_ticks = 0u;
             gg_set_armed(api, st, 0u);
-            gta6_toast_show(api, "GRAVITY GUN WHEEL",
-                            "Wheel bind cleared. Use L1+L3 to arm or L1+Right unarmed to restore.", 3.0f);
+            gg_toast(api, "GRAVITY GUN WHEEL",
+                     "Wheel bind cleared. Use L1+L3 to arm or L1+Right unarmed to restore.", 3.0f);
         } else {
             gg_apply_wheel_identity(api, st, sel);
             st->equip_grace_ticks = 0u;
             gg_set_armed(api, st, 1u);
-            gta6_toast_show(api, "GRAVITY GUN WHEEL",
-                            "Bound & renamed on Weapon Wheel! Switch via L1 Wheel anytime.", 3.5f);
+            gg_toast(api, "GRAVITY GUN WHEEL",
+                     "Bound & renamed on Weapon Wheel! Switch via L1 Wheel anytime.", 3.5f);
         }
     }
 
@@ -862,14 +893,12 @@ static void gg_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
                 /* Wake Havok physics using ONLY 100% live-proven PS5 natives! */
                 if (st->held_kind == GG_KIND_PED) {
                     g6_clear_ped_tasks(api, h);
-                    g6_apply_force_to_entity(api, h, 1, 0.0f, 0.0f, 6.0f,
-                                             0.0f, 0.0f, 0.0f, 0, 0, 0, 1, 0, 1);
+                    gg_force(api, h, 0.0f, 0.0f, 6.0f);
                 } else {
                     if (st->held_kind == GG_KIND_VEH) {
                         g6_set_vehicle_forward_speed(api, h, 0.5f);
                     }
-                    g6_apply_force_to_entity(api, h, 1, 0.0f, 0.0f, 3.5f,
-                                             0.0f, 0.0f, 0.0f, 0, 0, 0, 1, 0, 1);
+                    gg_force(api, h, 0.0f, 0.0f, 3.5f);
                 }
                 g6_vec4_t p0 = g6_get_entity_coords(api, h, 1);
                 st->prev_held_pos[0] = p0.x;
@@ -884,7 +913,9 @@ static void gg_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
 
     /* Handle D-Pad push/pull distance adjustment */
     int32_t ddelta = __atomic_exchange_n(&st->req_dist_delta, 0, __ATOMIC_ACQ_REL);
-    if (ddelta != 0 && st->held_ptr != 0ULL) {
+    if (ddelta != 0 && st->held_ptr != 0ULL && g6_ui_owner(api) == G6_HUB_UI_OWNER_FREE) {
+        if (ddelta < -2) ddelta = -2;
+        else if (ddelta > 2) ddelta = 2;
         st->hold_dist = gg_clampf(st->hold_dist + (float)ddelta * 0.40f, 4.0f, 30.0f);
     }
 
@@ -909,8 +940,7 @@ static void gg_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
             } else if (fk == GG_KIND_VEH && !held) {
                 g6_set_vehicle_forward_speed(api, fh, 1.0f);
             }
-            g6_apply_force_to_entity(api, fh, 1, lx, ly, lz,
-                                     0.0f, 0.0f, 0.0f, 0, 0, 0, 1, 0, 1);
+            gg_force(api, fh, lx, ly, lz);
             g6_set_entity_velocity(api, fh, lx, ly, lz);
             api->play_sound_fe(0xB18082D7u, "FRONTEND_MENU_SOUNDS");
             g6_set_pad_shake(api, held ? 220 : 200, held ? 255 : 240);
@@ -953,11 +983,10 @@ static void gg_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
         float vz = gg_clampf(dz * gain + 1.15f, -32.0f, 36.0f);
         if (st->held_kind == GG_KIND_VEH) {
             /* Gentle upward mass-independent impulse keeps heavy vehicles & trucks awake */
-            g6_apply_force_to_entity(api, st->held_handle, 1,
-                                     gg_clampf(dx * 0.6f, -3.5f, 3.5f),
-                                     gg_clampf(dy * 0.6f, -3.5f, 3.5f),
-                                     gg_clampf(dz * 0.6f + 0.45f, -2.5f, 4.0f),
-                                     0.0f, 0.0f, 0.0f, 0, 0, 0, 1, 0, 1);
+            gg_force(api, st->held_handle,
+                     gg_clampf(dx * 0.6f, -3.5f, 3.5f),
+                     gg_clampf(dy * 0.6f, -3.5f, 3.5f),
+                     gg_clampf(dz * 0.6f + 0.45f, -2.5f, 4.0f));
         }
         g6_set_entity_velocity(api, st->held_handle, vx, vy, vz);
 
@@ -968,24 +997,22 @@ static void gg_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
 
     /* Render Gravity Gun 2D HUD (reticle + best-axis 3x5 micro-font status banner) */
     if (!st->hud_on) return;
+    float rad = 0.012f, gap = 0.005f, thk = 0.0022f, bh = 0.015f;
+    int hr = 255, hg = 155, hb = 45, ha = 200;
+    const char *lbl = aiming ? "GRAV GUN AIM" : (const char *)0;
     if (st->held_ptr != 0ULL) {
-        g6_draw_crosshair(api, 0.020f, 0.008f, 0.0032f, 255, 80, 210, 240);
-        const char *lbl = (st->held_kind == GG_KIND_VEH) ? "HOLD VEH R2 LAUNCH" :
-                          (st->held_kind == GG_KIND_PED) ? "HOLD PED R2 LAUNCH" :
-                                                           "HOLD OBJ R2 LAUNCH";
-        g6_draw_banner_micro(api, lbl, 0.5f, 0.06f, 0.017f, 255, 110, 210, 240);
+        rad = 0.020f; gap = 0.008f; thk = 0.0032f; bh = 0.017f;
+        hr = 255; hg = 95; hb = 210; ha = 240;
+        lbl = (st->held_kind == GG_KIND_VEH) ? "HOLD VEH R2 LAUNCH" :
+              (st->held_kind == GG_KIND_PED) ? "HOLD PED R2 LAUNCH" : "HOLD OBJ R2 LAUNCH";
     } else if (st->hover_ptr != 0ULL) {
-        g6_draw_crosshair(api, 0.017f, 0.006f, 0.0028f, 60, 255, 220, 235);
-        const char *lbl = (st->hover_kind == GG_KIND_VEH) ? "LOCK VEH R1 GRAB" :
-                          (st->hover_kind == GG_KIND_PED) ? "LOCK PED R1 GRAB" :
-                                                            "LOCK OBJ R1 GRAB";
-        g6_draw_banner_micro(api, lbl, 0.5f, 0.06f, 0.017f, 60, 255, 220, 235);
-    } else {
-        g6_draw_crosshair(api, 0.012f, 0.005f, 0.0022f, 255, 155, 45, 200);
-        if (aiming) {
-            g6_draw_banner_micro(api, "GRAV GUN AIM", 0.5f, 0.06f, 0.015f, 255, 175, 70, 210);
-        }
+        rad = 0.017f; gap = 0.006f; thk = 0.0028f; bh = 0.017f;
+        hr = 60; hg = 255; hb = 220; ha = 235;
+        lbl = (st->hover_kind == GG_KIND_VEH) ? "LOCK VEH R1 GRAB" :
+              (st->hover_kind == GG_KIND_PED) ? "LOCK PED R1 GRAB" : "LOCK OBJ R1 GRAB";
     }
+    g6_draw_crosshair(api, rad, gap, thk, hr, hg, hb, ha);
+    if (lbl) gg_banner(api, lbl, 0.06f, bh, hr, hg, hb, ha);
 }
 
 static void gg_unload(const gta6_api_t *api, void *ctx) {
@@ -1002,16 +1029,13 @@ static void gg_unload(const gta6_api_t *api, void *ctx) {
     g6_text_set_custom(api, 1u, (const char *)0);
     g6_text_set_custom(api, 2u, (const char *)0);
 
-    g6_settings_unregister_toggle(base, st->tg_armed, GG_TAG);
-    g6_settings_unregister_toggle(base, st->sl_power, GG_TAG);
-    g6_settings_unregister_toggle(base, st->sl_dist,  GG_TAG);
-    g6_settings_unregister_toggle(base, st->sl_range, GG_TAG);
-    g6_settings_unregister_toggle(base, st->tg_hud,   GG_TAG);
+    const int ids[5] = { st->tg_armed, st->sl_power, st->sl_dist, st->sl_range, st->tg_hud };
+    for (uint32_t i = 0u; i < 5u; ++i) g6_settings_unregister_toggle(base, ids[i], GG_TAG);
 }
 
 G6MOD_DEFINE(
     .name        = "Gravity Gun",
-    .version     = "1.6.0",
+    .version     = "1.6.1",
     .author      = "ML6",
     .description = "HL2 Gravity Gun in your L1 Weapon Wheel! L2+R1 Grab, R2 Launch/Punt + 5 live MOD OPTIONS settings.",
     .on_init     = gg_init,

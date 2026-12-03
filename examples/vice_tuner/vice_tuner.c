@@ -75,6 +75,7 @@ typedef struct {
     volatile uint32_t pad_l2;
     volatile uint32_t pad_lx;
     volatile uint32_t pad_nitro;
+    uint8_t           l3_hold;
 
     /* Active tune parameters */
     uint32_t     preset_idx;
@@ -146,9 +147,7 @@ static void restore_all_saved(const gta6_api_t *api, int notify) {
     uint32_t n = 0u;
     for (uint32_t i = 0u; i < g_vt.saved_cnt; ++i) {
         saved_comp_t *s = &g_vt.saved[i];
-        if (!g6_h_ptr_ok(s->core_ptr) || s->veh_handle.lo == 0ULL) continue;
-        uint64_t vp = g6_handle_to_entity(api, &s->veh_handle);
-        if (!vp || g6_vehicle_get_core_handling(api, vp) != s->core_ptr) continue;
+        if (!g6_h_ptr_ok(s->core_ptr)) continue;
         *(volatile float *)(uintptr_t)(s->core_ptr + G6_HCORE_OFF_MASS)              = s->orig_mass;
         *(volatile float *)(uintptr_t)(s->core_ptr + G6_HCORE_OFF_DRAG)              = s->orig_drag;
         *(volatile float *)(uintptr_t)(s->core_ptr + G6_HCORE_OFF_TOP_SPEED)         = s->orig_top_speed;
@@ -167,10 +166,10 @@ static void restore_all_saved(const gta6_api_t *api, int notify) {
     g_vt.drift_on   = 0;
     g_vt.autofix_on = 0;
     if (notify) {
+        const char *msg = n ? "Restored stock handling & physics!" : "Reset all tuner multipliers to Stock.";
         api->play_sound_fe(G6_SND_MENU_ENTER, "FRONTEND_MENU_SOUNDS");
-        gta6_toast_show(api, "VICE TUNER",
-                        n ? "Restored stock handling & physics!" : "Reset all tuner multipliers to Stock.",
-                        2.8f);
+        if (g_vt.menu.open) g6_menu_close_with_toast(&g_vt.menu, api, "VICE TUNER", msg, 2.8f);
+        else if (g6_ui_owner(api) == G6_HUB_UI_OWNER_FREE) gta6_toast_show(api, "VICE TUNER", msg, 2.8f);
     }
 }
 
@@ -178,7 +177,8 @@ static void apply_to_current_veh(const gta6_api_t *api, int quiet) {
     gta6_handle_t vh = { 0ULL, 0ULL };
     uint64_t vp = get_current_veh_ptr(api, &vh);
     if (!vp) {
-        if (!quiet) gta6_toast_show(api, "VICE TUNER", "Enter a vehicle to apply CHandlingData!", 2.5f);
+        if (!quiet && !g_vt.menu.open && g6_ui_owner(api) == G6_HUB_UI_OWNER_FREE)
+            gta6_toast_show(api, "VICE TUNER", "Enter a vehicle to apply CHandlingData!", 2.5f);
         return;
     }
     uint64_t core = g6_vehicle_get_core_handling(api, vp);
@@ -200,7 +200,8 @@ static void repair_and_dump(const gta6_api_t *api) {
     gta6_handle_t vh = { 0ULL, 0ULL };
     uint64_t vp = get_current_veh_ptr(api, &vh);
     if (!vp) {
-        gta6_toast_show(api, "VICE TUNER", "Get inside a vehicle first!", 2.5f);
+        if (g_vt.menu.open) g6_menu_close_with_toast(&g_vt.menu, api, "VICE TUNER", "Get inside a vehicle first!", 2.5f);
+        else if (g6_ui_owner(api) == G6_HUB_UI_OWNER_FREE) gta6_toast_show(api, "VICE TUNER", "Get inside a vehicle first!", 2.5f);
         return;
     }
     g6_fix_vehicle_deformation(api, vh);
@@ -224,7 +225,8 @@ static void repair_and_dump(const gta6_api_t *api) {
     *p = '\0';
     api->play_sound_fe(G6_SND_MENU_ENTER, "FRONTEND_MENU_SOUNDS");
     api->log(buf);
-    gta6_toast_show(api, "VICE TUNER GARAGE", buf, 4.5f);
+    if (g_vt.menu.open) g6_menu_close_with_toast(&g_vt.menu, api, "VICE TUNER GARAGE", buf, 4.5f);
+    else if (g6_ui_owner(api) == G6_HUB_UI_OWNER_FREE) gta6_toast_show(api, "VICE TUNER GARAGE", buf, 4.5f);
 }
 
 static void apply_preset(tuner_state_t *st, uint32_t idx) {
@@ -361,7 +363,7 @@ static int vt_init(const gta6_api_t *api, void **ctx) {
     g6_menu_init(&g_vt.menu, "VICE TUNER GARAGE", "L/R: Tune  X: Apply  L3: Nitro",
                  TUNER_ITEMS, (uint32_t)(sizeof(TUNER_ITEMS) / sizeof(TUNER_ITEMS[0])),
                  G6_BTN_R3, G6_BTN_RIGHT, &g_vt);
-    api->log("[vice_tuner] v2.0.0 ready (Settings->MOD OPTIONS, R3+Right Garage, L3 Nitro)");
+    api->log("[vice_tuner] v2.1.0 ready (Settings->MOD OPTIONS, R3+Right Garage, L3 Nitro)");
     return 0;
 }
 
@@ -370,6 +372,7 @@ static void vt_pad(const gta6_api_t *api, gta6_pad_t *pad, void *ctx) {
     tuner_state_t *st = (tuner_state_t *)ctx;
     g6_menu_pad(&st->menu, pad);
     if (!pad->connected) {
+        st->l3_hold = 0u;
         __atomic_store_n(&st->pad_r2, 0u, __ATOMIC_RELEASE);
         __atomic_store_n(&st->pad_l2, 0u, __ATOMIC_RELEASE);
         __atomic_store_n(&st->pad_lx, 128u, __ATOMIC_RELEASE);
@@ -379,9 +382,16 @@ static void vt_pad(const gta6_api_t *api, gta6_pad_t *pad, void *ctx) {
     __atomic_store_n(&st->pad_r2, (uint32_t)pad->r2, __ATOMIC_RELEASE);
     __atomic_store_n(&st->pad_l2, (uint32_t)pad->l2, __ATOMIC_RELEASE);
     __atomic_store_n(&st->pad_lx, (uint32_t)pad->lx, __ATOMIC_RELEASE);
-    /* Hold L3 alone (not L3+R1/L1/Square combos) for instant Nitro Boost while driving */
-    uint32_t nitro = (!st->menu.open && (pad->buttons & G6_BTN_L3) &&
-                      !(pad->buttons & (G6_BTN_R1 | G6_BTN_L1 | G6_BTN_SQUARE | G6_BTN_R3))) ? 1u : 0u;
+    /* Hold L3 ~200ms while driving (excluding combos; keep R2/L2 allowed!) for Nitro Boost */
+    uint32_t nitro = 0u;
+    if (!st->menu.open && (pad->buttons & G6_BTN_L3) &&
+        !(pad->buttons & (G6_BTN_R1 | G6_BTN_L1 | G6_BTN_R3 | G6_BTN_DPAD |
+                          G6_BTN_CROSS | G6_BTN_CIRCLE | G6_BTN_TRIANGLE | G6_BTN_SQUARE))) {
+        if (st->l3_hold < 6u) st->l3_hold++;
+        if (st->l3_hold >= 6u) nitro = 1u;
+    } else {
+        st->l3_hold = 0u;
+    }
     __atomic_store_n(&st->pad_nitro, nitro, __ATOMIC_RELEASE);
 }
 
@@ -454,6 +464,12 @@ static void vt_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
         return;
     }
 
+    /* Frame-rate-independent dt from GET_FRAME_TIME, clamped [0.008s, 0.10s] */
+    uint64_t dummy = 0ULL;
+    union { uint32_t u; float f; } dt_u = { (uint32_t)api->nat(G6_NAT_GET_FRAME_TIME, &dummy) };
+    float dt = (g6_f32_finite(dt_u.f) && dt_u.f > 0.0f) ? g6_clampf(dt_u.f, 0.008f, 0.10f) : (1.0f / 30.0f);
+    float sc = dt * 30.0f;
+
     /* Auto-apply active CHandlingData tune when entering a new vehicle */
     g6_vec4_t cur = g6_entity_get_pos_fast(vp);
     if (vp != st->last_veh_ptr) {
@@ -469,8 +485,8 @@ static void vt_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
         float dx = cur.x - st->prev_pos[0];
         float dy = cur.y - st->prev_pos[1];
         float dz = cur.z - st->prev_pos[2];
-        float step_mps = vt_sqrtf(dx * dx + dy * dy + dz * dz) * 30.0f;
-        st->speed_mps = st->speed_mps * 0.75f + step_mps * 0.25f;
+        float step_mps = vt_sqrtf(dx * dx + dy * dy + dz * dz) / dt;
+        if (step_mps <= 150.0f) st->speed_mps = st->speed_mps * 0.75f + step_mps * 0.25f;
         st->prev_pos[0] = cur.x;
         st->prev_pos[1] = cur.y;
         st->prev_pos[2] = cur.z;
@@ -491,7 +507,7 @@ static void vt_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
     float max_mps = 52.0f * st->speed_mult;
     if (st->turbo_mult > 0.01f && r2 > 30u && st->speed_mps < max_mps) {
         float thr = (float)(r2 - 30u) / 225.0f;
-        float boost = st->turbo_mult * thr * 0.55f;
+        float boost = st->turbo_mult * thr * 0.55f * sc;
         fx += fwd.x * boost;
         fy += fwd.y * boost;
         fz += fwd.z * boost;
@@ -499,15 +515,15 @@ static void vt_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
 
     /* Instant L3 Nitro Boost */
     if (nitro && st->speed_mps < max_mps * 1.45f) {
-        fx += fwd.x * 1.45f;
-        fy += fwd.y * 1.45f;
-        fz += fwd.z * 0.35f;
+        fx += fwd.x * 1.45f * sc;
+        fy += fwd.y * 1.45f * sc;
+        fz += fwd.z * 0.35f * sc;
         g6_set_pad_shake(api, 60, 180);
     }
 
     /* Super Brakes (L2 while moving fast) */
     if (st->brake_mult > 0.01f && l2 > 35u && st->speed_mps > 3.5f) {
-        float brk = ((float)(l2 - 35u) / 220.0f) * st->brake_mult * 0.65f;
+        float brk = ((float)(l2 - 35u) / 220.0f) * st->brake_mult * 0.65f * sc;
         fx -= fwd.x * brk;
         fy -= fwd.y * brk;
     }
@@ -516,7 +532,7 @@ static void vt_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
     if (st->downforce > 0.01f && st->speed_mps > 4.0f) {
         float sp_f = st->speed_mps / 40.0f;
         if (sp_f > 2.0f) sp_f = 2.0f;
-        fz -= st->downforce * sp_f * 0.42f;
+        fz -= st->downforce * sp_f * 0.42f * sc;
     }
 
     if (fx != 0.0f || fy != 0.0f || fz != 0.0f) {
@@ -529,7 +545,7 @@ static void vt_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
         float steer = ((float)lx - 128.0f) / 128.0f;
         if (steer > 0.30f || steer < -0.30f) {
             /* Right vector in XY plane = (fwd.y, -fwd.x) */
-            float side = -steer * 0.32f;
+            float side = -steer * 0.32f * sc;
             g6_apply_force_to_entity(api, vh, 1,
                                      fwd.y * side, -fwd.x * side, 0.0f,
                                      -fwd.x * 1.6f, -fwd.y * 1.6f, 0.0f,
@@ -576,7 +592,7 @@ static void vt_unload(const gta6_api_t *api, void *ctx) {
 
 G6MOD_DEFINE(
     .name        = "Vice Tuner",
-    .version     = "2.0.0",
+    .version     = "2.1.0",
     .author      = "ML6",
     .description = "Deep car tuner: Presets, Top Speed, Turbo Accel, Super Brakes, Downforce, Drift Mode, Auto-Fix, L3 Nitro! Menu: R3+Right.",
     .on_init     = vt_init,

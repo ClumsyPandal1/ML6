@@ -62,7 +62,7 @@ static float lerp_angle(float a, float b, float t) {
 static int on_init(const gta6_api_t *api, void **ctx) {
     api->memset_fn(&g_rw, 0, sizeof(g_rw));
     *ctx = &g_rw;
-    api->log("[rewind_vice] ready (hold L3 + D-Pad Left to rewind 8s!)");
+    api->log("[rewind_vice] v2.0.0 ready (hold L3 + D-Pad Left to VHS rewind 8s!)");
     return 0;
 }
 
@@ -80,11 +80,6 @@ static void on_pad(const gta6_api_t *api, gta6_pad_t *pad, void *ctx) {
     if (held) pad->suppress_mask |= (G6_BTN_L3 | G6_BTN_LEFT);
 }
 
-static uint32_t rw_token(const rw_state_t *r) {
-    uint32_t tok = (uint32_t)(uintptr_t)r;
-    return tok > 0xFFu ? tok : (tok | 0x80000000u);
-}
-
 static uint32_t playback_index(const rw_state_t *r) {
     uint32_t i = 0u;
     while (i + 1u < r->count &&
@@ -92,27 +87,91 @@ static uint32_t playback_index(const rw_state_t *r) {
     return i;
 }
 
-/* All interruptions share velocity restoration, UI cleanup, history reset and cooldown. */
-static void finish_rewind(rw_state_t *r, const gta6_api_t *api, int restore_vel) {
-    if (r->rewinding && restore_vel && r->subject.lo && r->count > 1u) {
-        uint32_t idx = playback_index(r);
-        if (idx == 0u) idx = 1u;
-        const rw_sample_t *cur = rw_at(r, idx);
-        const rw_sample_t *next = rw_at(r, idx - 1u);
-        float dt = (float)(next->time_ms - cur->time_ms) * 0.001f;
-        if (dt > 0.01f && dt < 0.5f) {
-            g6_set_entity_velocity(api, r->subject,
-                g6_clampf((next->x - cur->x) / dt, -45.0f, 45.0f),
-                g6_clampf((next->y - cur->y) / dt, -45.0f, 45.0f),
-                g6_clampf((next->z - cur->z) / dt, -10.0f, 15.0f));
+static __attribute__((noinline)) void rw_rect(const gta6_api_t *api,
+                                              float x, float y, float w, float h, uint32_t rgba) {
+    g6_draw_rect(api, x, y, w, h,
+                 (int)((rgba >> 24) & 0xFFu), (int)((rgba >> 16) & 0xFFu),
+                 (int)((rgba >> 8) & 0xFFu), (int)(rgba & 0xFFu));
+}
+
+static __attribute__((noinline)) void rw_text(const gta6_api_t *api, const char *s,
+                                              float x, float y, uint32_t rgba) {
+    const float row_h = 0.015f * 0.2f, cw = row_h * 0.5625f, adv = cw * 4.0f;
+#pragma clang loop unroll(disable)
+    for (uint32_t i = 0u; s[i] != '\0'; ++i, x += adv) {
+        uint16_t mask = (s[i] == ' ') ? 0u : g6_draw_micro_mask(s[i]);
+        if (mask == 0u) continue;
+        float py = y + 0.5f * row_h;
+#pragma clang loop unroll(disable)
+        for (uint32_t row = 0u; row < 5u; ++row, py += row_h) {
+            uint32_t col = 0u;
+            while (col < 3u) {
+                if (!((mask >> (row * 3u + col)) & 1u)) { col++; continue; }
+                uint32_t c0 = col;
+                while (col < 3u && ((mask >> (row * 3u + col)) & 1u)) col++;
+                rw_rect(api, x + (float)(col + c0) * (0.5f * cw), py,
+                        (float)(col - c0) * cw, row_h, rgba);
+            }
         }
     }
-    if (g6_ui_is_owner(api, rw_token(r))) {
-        api->toast_dismiss();
-        g6_ui_release(api, rw_token(r));
+}
+
+static __attribute__((noinline)) void draw_vhs_overlay(const gta6_api_t *api, const gta6_frame_t *fr,
+                                                       float play_ms, float max_ms) {
+    static const struct { float y, w, h; uint32_t c; } VHS[5] = {
+        { 0.5000f, 1.00f, 1.000f, 0x00CDFF24u }, /* full-screen cyan wash */
+        { 0.0225f, 1.00f, 0.045f, 0x000C12AFu }, /* top VHS bar */
+        { 0.9775f, 1.00f, 0.045f, 0x000C12AFu }, /* bottom VHS bar */
+        { 0.9250f, 0.28f, 0.012f, 0x0A0E18C8u }, /* progress bg */
+        { 0.8920f, 0.11f, 0.025f, 0x0A0E18D2u }, /* pill bg */
+    };
+#pragma clang loop unroll(disable)
+    for (uint32_t i = 0u; i < 5u; ++i) {
+        rw_rect(api, 0.5f, VHS[i].y, VHS[i].w, VHS[i].h, VHS[i].c);
     }
-    rw_clear(r);
-    r->cooldown_until_ms = r->last_tick_ms + 1200u;
+    rw_rect(api, 0.5f, 0.15f + (float)((fr->script_frame * 7u) % 70u) * 0.01f, 1.0f, 0.004f, 0xB4F5FF2Du);
+    rw_rect(api, 0.5f, 0.85f - (float)((fr->script_frame * 11u) % 70u) * 0.01f, 1.0f, 0.004f, 0xB4F5FF2Du);
+
+    float prog = (max_ms > 1.0f) ? g6_clampf(1.0f - play_ms / max_ms, 0.0f, 1.0f) : 0.0f;
+    if (prog > 0.001f) {
+        float fill_w = 0.28f * prog;
+        rw_rect(api, 0.5f - 0.14f + fill_w * 0.5f, 0.925f, fill_w, 0.012f, 0x00E1FFE6u);
+    }
+
+    uint32_t d10 = (uint32_t)(play_ms * 0.01f + 0.5f);
+    if (d10 > 99u) d10 = 99u;
+    char label[16] = "[[ REW -0.0S";
+    label[8]  = (char)('0' + (d10 / 10u));
+    label[10] = (char)('0' + (d10 % 10u));
+    rw_text(api, label, 0.5f - 0.0405f, 0.8845f, 0x50EBFFF0u);
+}
+
+/* All interruptions share velocity restoration, rumble stop, partial ring trim and cooldown. */
+static void finish_rewind(rw_state_t *r, const gta6_api_t *api, int restore_vel) {
+    if (r->rewinding) g6_set_pad_rumble(api, 0.0f, 0.0f);
+    if (r->rewinding && restore_vel && r->count > 1u) {
+        uint32_t idx = playback_index(r);
+        uint32_t vidx = (idx == 0u) ? 1u : idx;
+        if (r->subject.lo) {
+            const rw_sample_t *cur = rw_at(r, vidx);
+            const rw_sample_t *next = rw_at(r, vidx - 1u);
+            float dt = (float)(next->time_ms - cur->time_ms) * 0.001f;
+            if (dt > 0.01f && dt < 0.5f) {
+                g6_set_entity_velocity(api, r->subject,
+                    g6_clampf((next->x - cur->x) / dt, -45.0f, 45.0f),
+                    g6_clampf((next->y - cur->y) / dt, -45.0f, 45.0f),
+                    g6_clampf((next->z - cur->z) / dt, -10.0f, 15.0f));
+            }
+        }
+        r->count = (idx < r->count) ? (r->count - idx) : 0u;
+        r->head = (r->head + RW_CAP - idx) % RW_CAP;
+        r->rewinding = 0u;
+        r->play_cursor = 0.0f;
+        r->observed_valid = 0u;
+    } else {
+        rw_clear(r);
+    }
+    r->cooldown_until_ms = r->last_tick_ms + 300u;
 }
 
 static void on_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
@@ -139,8 +198,6 @@ static void on_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
             r->play_cursor = 0.0f;
             dt_ms = 0u;
             api->play_sound_fe(G6_SND_WHOOSH, "PLAYER_SWITCH_CUSTOM_SOUNDSET");
-            if (g6_ui_try_acquire(api, rw_token(r)))
-                gta6_toast_show(api, "REWIND VICE", "Rewinding position... release to resume", -1.0f);
         }
         r->play_cursor += 2.0f * (float)dt_ms;
         float max_ms = (float)(rw_at(r, 0u)->time_ms - rw_at(r, r->count - 1u)->time_ms);
@@ -156,6 +213,7 @@ static void on_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
         g6_set_entity_heading(api, subj, lerp_angle(s0->hdg, s1->hdg, frac));
         g6_set_entity_velocity(api, subj, 0.0f, 0.0f, 0.0f);
         g6_set_pad_rumble(api, 0.35f, 0.15f);
+        draw_vhs_overlay(api, fr, r->play_cursor, max_ms);
         return;
     }
     if (r->rewinding) { finish_rewind(r, api, 1); return; }
@@ -194,7 +252,7 @@ static void on_unload(const gta6_api_t *api, void *ctx) {
 
 G6MOD_DEFINE(
     .name        = "rewind_vice",
-    .version     = "1.0.0",
+    .version     = "2.0.0",
     .author      = "ML6",
     .description = "Forza-style 8-second position & heading rewind on foot or in vehicles. Hold L3+D-Pad Left to scrub.",
     .on_init     = on_init,

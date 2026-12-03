@@ -7,7 +7,7 @@ Verifies:
   2. Rockstar hash test vectors (JOAAT-32 & MurmurHash3-64)
   3. C math helpers (g6_sinf / g6_cosf accuracy & g6_wrap_pi non-hanging on Inf/NaN/1e9)
   4. Hub binary layout (pad@0x00, str_get@0xA0, script@0xC0) & ELF embedding
-  5. Structural XOM audit of all 14 .g6mod plugins & negative fail on malformed inputs
+  5. Structural XOM audit of all 16 .g6mod plugins & negative fail on malformed inputs
   6. gta6_new_mod.py scaffolder safety (empty name rejected, overwrite blocked, valid build passes)
   7. database/signatures.json RVAs match the G6_* header defines (stale RVA guard)
   8. Every include/gta6/*.h compiles alone & together (C11 + C++17, -Wall -Wextra -Werror)
@@ -190,7 +190,7 @@ def test_bundle_and_xom_gate() -> None:
     # A linked ELF has no relocations to audit and must not pass vacuously
     linked = run_tool("gta6_xom_check.py", str(ROOT / "loader/gta6_modloader.elf"))
     assert linked.returncode != 0 and "Traceback" not in linked.stderr, linked.stdout
-    print(f"[PASS] Hub v{hub_version()} offsets, ELF embedding, all 14 .g6mod plugins & negative XOM check verified")
+    print(f"[PASS] Hub v{hub_version()} offsets, ELF embedding, all 16 .g6mod plugins & negative XOM check verified")
 
 
 def test_scaffolder_guards() -> None:
@@ -473,6 +473,70 @@ int main(void) {
 }
 """)
     print("[PASS] rewind_vice plays back at 2x at 30 and 60 Hz (mocked host api)")
+
+
+def test_slowmo_and_hud_host() -> None:
+    ncsm_src = (ROOT / "examples/no_crash_slowmo/no_crash_slowmo.c").as_posix()
+    run_c(MOCK_C + f'#include "{ncsm_src}"\n' + r"""
+static void wr_f(uint32_t rva, float v) {
+    *(volatile float *)(uintptr_t)(g_mem + rva) = v;
+}
+static float rd_f(uint32_t rva) {
+    return *(const volatile float *)(uintptr_t)(g_mem + rva);
+}
+int main(void) {
+    gta6_api_t api = mock_api();
+    void *ctx = 0;
+    assert(g6mod_desc.on_init(&api, &ctx) == 0);
+    wr_f(G6_TIMESCALE_CAM_RVA,   0.50f);
+    wr_f(G6_TIMESCALE_SCR_RVA,   0.28f);
+    wr_f(G6_TIMESCALE_WHEEL_RVA, 0.30f);
+    wr_f(G6_TIMESCALE_CRASH_RVA, 0.35f);
+    wr_f(G6_TIMESCALE_DEATH_RVA, 1.00f);
+    wr_f(G6_TIMESCALE_EVENT_RVA, 0.40f);
+    wr_f(G6_TIMESCALE_HITCH_RVA, 0.60f);
+    wr_f(G6_TIMESCALE_EFF_RVA,   0.35f);
+    gta6_frame_t fr;
+    memset(&fr, 0, sizeof(fr));
+    fr.local_ped = 0x400000u;
+    fr.script_frame = 1u;
+    g6mod_desc.on_tick(&api, &fr, ctx);
+    assert(fabsf(rd_f(G6_TIMESCALE_CAM_RVA)   - 1.00f) < 1e-4f);
+    assert(fabsf(rd_f(G6_TIMESCALE_CRASH_RVA) - 1.00f) < 1e-4f);
+    assert(fabsf(rd_f(G6_TIMESCALE_EVENT_RVA) - 1.00f) < 1e-4f);
+    assert(fabsf(rd_f(G6_TIMESCALE_HITCH_RVA) - 1.00f) < 1e-4f);
+    assert(fabsf(rd_f(G6_TIMESCALE_WHEEL_RVA) - 0.30f) < 1e-4f);
+    assert(fabsf(rd_f(G6_TIMESCALE_SCR_RVA)   - 0.28f) < 1e-4f);
+    assert(fabsf(rd_f(G6_TIMESCALE_EFF_RVA)   - 0.28f) < 1e-4f);
+    g6mod_desc.on_unload(&api, ctx);
+    return 0;
+}
+""")
+    hud_src = (ROOT / "examples/dev_hud_inspector/dev_hud_inspector.c").as_posix()
+    run_c(MOCK_C + f'#include "{hud_src}"\n' + r"""
+int main(void) {
+    gta6_api_t api = mock_api();
+    void *ctx = 0;
+    assert(g6mod_desc.on_init(&api, &ctx) == 0);
+    gta6_pad_t pad;
+    memset(&pad, 0, sizeof(pad));
+    pad.connected = 1;
+    pad.prev_buttons = G6_BTN_L1;
+    pad.buttons = G6_BTN_L1 | G6_BTN_R3;
+    pad.pressed = G6_BTN_R3;
+    g6mod_desc.on_pad(&api, &pad, ctx);
+    gta6_frame_t fr;
+    memset(&fr, 0, sizeof(fr));
+    fr.local_ped = 0x400000u;
+    fr.game_time_ms = 1000u;
+    g6mod_desc.on_tick(&api, &fr, ctx);
+    assert(g_shows >= 1 && g6_ui_owner(&api) == 0u);
+    g6mod_desc.on_unload(&api, ctx);
+    assert(g6_ui_owner(&api) == 0u);
+    return 0;
+}
+""")
+    print("[PASS] no_crash_slowmo preserves Bullet Time & dev_hud_inspector leaves UI owner FREE")
 
 
 def test_header_regressions() -> None:
@@ -1077,6 +1141,7 @@ def main() -> int:
     test_release_hygiene()
     test_menu_and_weather_host()
     test_rewind_timing_host()
+    test_slowmo_and_hud_host()
     test_header_regressions()
     test_g6patch_engine_host()
     test_settings_bridge_and_pools_host()

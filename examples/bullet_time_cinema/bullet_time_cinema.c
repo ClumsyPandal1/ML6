@@ -46,6 +46,7 @@ typedef struct {
     uint32_t          weather_idx;
     uint32_t          tod_idx;
     float             bt_scale;
+    float             prev_scale;
     uint32_t          matrix_filter;
     int               sl_speed;
     int               tg_filter;
@@ -59,6 +60,7 @@ static cinema_t g_cin;
 static int on_init(const gta6_api_t *api, void **ctx) {
     api->memset_fn(&g_cin, 0, sizeof(g_cin));
     g_cin.bt_scale      = 0.28f;
+    g_cin.prev_scale    = 1.0f;
     g_cin.matrix_filter = 1u;
     g_cin.sl_speed      = g6_settings_register_float_slider(
         api->eboot_base, BTCN_TAG, "Bullet Time Speed",
@@ -81,11 +83,11 @@ static void on_pad(const gta6_api_t *api, gta6_pad_t *pad, void *ctx) {
     uint32_t bt = ((pad->buttons & (G6_BTN_L3 | G6_BTN_R1)) == (G6_BTN_L3 | G6_BTN_R1)) ? 1u : 0u;
     __atomic_store_n(&c->want_bt, bt, __ATOMIC_RELEASE);
     if (bt) pad->suppress_mask |= (G6_BTN_L3 | G6_BTN_R1);
-    if ((pad->buttons & G6_BTN_L3) && (pad->pressed & G6_BTN_L1)) {
+    if ((pad->prev_buttons & G6_BTN_L3) && (pad->pressed & G6_BTN_L1)) {
         __atomic_store_n(&c->want_next_weather, 1u, __ATOMIC_RELEASE);
         pad->suppress_mask |= G6_BTN_L1;
     }
-    if ((pad->buttons & G6_BTN_L3) && (pad->pressed & G6_BTN_SQUARE)) {
+    if ((pad->prev_buttons & G6_BTN_L3) && (pad->pressed & G6_BTN_SQUARE)) {
         __atomic_store_n(&c->want_next_tod, 1u, __ATOMIC_RELEASE);
         pad->suppress_mask |= G6_BTN_SQUARE;
     }
@@ -131,15 +133,24 @@ static void on_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
     uint32_t weather = __atomic_exchange_n(&c->want_next_weather, 0u, __ATOMIC_ACQ_REL);
     uint32_t tod = __atomic_exchange_n(&c->want_next_tod, 0u, __ATOMIC_ACQ_REL);
     if (fr->paused || fr->ped_dead || fr->local_ped == 0) {
-        if (c->bt_active) { g6_set_time_scale(api, 1.0f); c->bt_active = 0u; }
+        if (c->bt_active) {
+            g6_set_time_scale(api, (c->prev_scale > 0.0f) ? c->prev_scale : 1.0f);
+            c->bt_active = 0u;
+        }
         return;
     }
 
     /* Bullet-Time Slow-Mo toggle */
     uint32_t want = __atomic_load_n(&c->want_bt, __ATOMIC_ACQUIRE);
     if (want != c->bt_active) {
+        if (want) {
+            float cur = *(const volatile float *)(uintptr_t)(base + G6_TIMESCALE_SCR_RVA);
+            c->prev_scale = (g6_f32_finite(cur) && cur >= 0.10f && cur <= 1.0f) ? cur : 1.0f;
+            g6_set_time_scale(api, c->bt_scale);
+        } else {
+            g6_set_time_scale(api, (c->prev_scale > 0.0f) ? c->prev_scale : 1.0f);
+        }
         c->bt_active = want;
-        g6_set_time_scale(api, want ? c->bt_scale : 1.0f);
         api->play_sound_fe(G6_SND_WHOOSH, "PLAYER_SWITCH_CUSTOM_SOUNDSET");
         g6_set_pad_shake(api, want ? 180 : 90, want ? 150 : 90);
     }
@@ -176,7 +187,7 @@ static void on_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
 
 static void on_unload(const gta6_api_t *api, void *ctx) {
     cinema_t *c = (cinema_t *)ctx;
-    if (c->bt_active) g6_set_time_scale(api, 1.0f);
+    if (c->bt_active) g6_set_time_scale(api, (c->prev_scale > 0.0f) ? c->prev_scale : 1.0f);
     c->bt_active = 0u;
     g6_settings_unregister_toggle(api->eboot_base, c->sl_speed,  BTCN_TAG);
     g6_settings_unregister_toggle(api->eboot_base, c->tg_filter, BTCN_TAG);
@@ -184,7 +195,7 @@ static void on_unload(const gta6_api_t *api, void *ctx) {
 
 G6MOD_DEFINE(
     .name        = "Bullet Time Cinema",
-    .version     = "1.1.0",
+    .version     = "1.1.1",
     .author      = "ML6",
     .description = "Matrix green-filter slow-mo bullet time & weather/lighting cycler. Hold L3+R1, L3+L1 weather, L3+Square time.",
     .on_init     = on_init,

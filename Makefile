@@ -21,7 +21,9 @@ EXAMPLES := \
 	examples/vice_tuner \
 	examples/gravity_gun \
 	examples/vice_script_vm \
-	examples/mesh_importer
+	examples/mesh_importer \
+	examples/vice_car_hud \
+	examples/no_crash_slowmo
 
 all: loader examples probe
 

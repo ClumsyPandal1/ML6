@@ -203,7 +203,14 @@
 #define G6_WANTED_SCORE_RVA             0x0CB25DE0u /* int32_t current wanted score */
 #define G6_WANTED_STARS_RVA             0x0CB25DE4u /* int32_t current wanted stars (0..6) */
 #define G6_TIMESCALE_EFF_RVA            0x0ABAB478u /* float effective time scale */
-#define G6_TIMESCALE_SCR_RVA            0x0ABAB484u /* float script time scale layer */
+#define G6_TIMESCALE_CAM_RVA            0x0ABAB480u /* float layer 0: camDirector crash/stunt cam slow-mo */
+#define G6_TIMESCALE_SCR_RVA            0x0ABAB484u /* float layer 1: script time scale layer */
+#define G6_TIMESCALE_WHEEL_RVA          0x0ABAB488u /* float layer 2: weapon/radio wheel 0.10x slow-mo */
+#define G6_TIMESCALE_CRASH_RVA          0x0ABAB48Cu /* float layer 3: vehicle crash / impact / ragdoll slow-mo */
+#define G6_TIMESCALE_DEATH_RVA          0x0ABAB490u /* float layer 4: wasted / death cam slow-mo */
+#define G6_TIMESCALE_EVENT_RVA          0x0ABAB494u /* float layer 5: combat / special event slow-mo */
+#define G6_TIMESCALE_HITCH_RVA          0x0ABAB498u /* float layer 6: fast-driving / crash streaming spike 0.20x auto-slow-mo */
+#define G6_TIMESCALE_MAX_MODE_RVA       0x0E7586B8u /* int32_t: 0 = min(layers), !=0 = max(layers) */
 #define G6_WEATHER_COUNT_RVA            0x0D796A00u /* uint32_t CWeather::ms_NumWeatherTypes */
 #define G6_WEATHER_TYPES_RVA            0x0D796A38u /* void* CWeather::ms_WeatherTypes (stride 0x38) */
 #define G6_PAD_SMALL_MOTOR_OFF          0x0490u     /* CPad+0x490: float [0..1] small rumble (per-frame) */

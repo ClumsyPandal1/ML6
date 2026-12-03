@@ -17,7 +17,7 @@ typedef struct {
     volatile uint32_t want_toggle;
     volatile uint32_t want_dump;
     uint32_t          hud_on;
-    uint32_t          refresh_cd;
+    uint32_t          next_refresh_ms;
     uint32_t          dump_count;
     char              body[224];
     char              log_line[160];
@@ -25,36 +25,30 @@ typedef struct {
 
 static hud_state_t g_hud;
 
-static uint32_t hud_token(void) {
-    uint32_t tok = (uint32_t)(uintptr_t)&g_hud;
-    return tok > 0xFFu ? tok : (tok | 0x80000000u);
-}
-
 static void hide_hud(const gta6_api_t *api, hud_state_t *h) {
-    h->hud_on = 0u;
-    if (g6_ui_is_owner(api, hud_token())) {
-        api->toast_dismiss();
-        g6_ui_release(api, hud_token());
+    if (h->hud_on) {
+        h->hud_on = 0u;
+        if (g6_ui_owner(api) == G6_HUB_UI_OWNER_FREE) api->toast_dismiss();
     }
 }
 
 static int on_init(const gta6_api_t *api, void **ctx) {
     api->memset_fn(&g_hud, 0, sizeof(g_hud));
     *ctx = &g_hud;
-    api->log("[dev_hud_inspector] ready (L1+R3 toggle live HUD, L1+Triangle dump coords)");
+    api->log("[dev_hud_inspector] v1.1.0 ready (L1+R3 toggle live HUD, L1+Triangle dump coords)");
     return 0;
 }
 
 static void on_pad(const gta6_api_t *api, gta6_pad_t *pad, void *ctx) {
     (void)api;
     hud_state_t *h = (hud_state_t *)ctx;
-    if (!pad->connected) return;
+    if (!pad->connected || !(pad->prev_buttons & G6_BTN_L1)) return;
 
-    if ((pad->buttons & G6_BTN_L1) && (pad->pressed & G6_BTN_R3)) {
+    if (pad->pressed & G6_BTN_R3) {
         __atomic_store_n(&h->want_toggle, 1u, __ATOMIC_RELEASE);
         pad->suppress_mask |= G6_BTN_R3;
     }
-    if ((pad->buttons & G6_BTN_L1) && (pad->pressed & G6_BTN_TRIANGLE)) {
+    if (pad->pressed & G6_BTN_TRIANGLE) {
         __atomic_store_n(&h->want_dump, 1u, __ATOMIC_RELEASE);
         pad->suppress_mask |= G6_BTN_TRIANGLE;
     }
@@ -133,7 +127,8 @@ static void format_coords(const gta6_api_t *api, hud_state_t *h, int to_log) {
     p = g6_menu_append(p, end, "\nL1+Tri: Log Pos | L1+R3: Hide");
     *p = '\0';
 
-    gta6_toast_show(api, "DEV HUD INSPECTOR", h->body, -1.0f);
+    if (g6_ui_owner(api) == G6_HUB_UI_OWNER_FREE)
+        gta6_toast_show(api, "DEV HUD INSPECTOR", h->body, 1.2f);
 }
 
 static void on_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
@@ -144,21 +139,17 @@ static void on_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
         hide_hud(api, h);
         return;
     }
-    if (h->hud_on && !g6_ui_is_owner(api, hud_token())) h->hud_on = 0u;
     if (toggle) {
         if (h->hud_on) hide_hud(api, h);
-        else if (g6_ui_try_acquire(api, hud_token())) {
+        else {
             h->hud_on = 1u;
-            h->refresh_cd = 0u;
+            h->next_refresh_ms = 0u;
         }
     }
     if (dump) format_coords(api, h, 1);
-    if (h->hud_on && g6_ui_is_owner(api, hud_token())) {
-        if (h->refresh_cd > 0u) h->refresh_cd--;
-        else {
-            h->refresh_cd = 20u; /* ~1.5 Hz at 30 script ticks per second */
-            format_coords(api, h, 0);
-        }
+    if (h->hud_on && g6_expired(fr, h->next_refresh_ms) && g6_ui_owner(api) == G6_HUB_UI_OWNER_FREE) {
+        h->next_refresh_ms = fr->game_time_ms + 750u;
+        format_coords(api, h, 0);
     }
 }
 
@@ -168,7 +159,7 @@ static void on_unload(const gta6_api_t *api, void *ctx) {
 
 G6MOD_DEFINE(
     .name        = "dev_hud_inspector",
-    .version     = "1.0.0",
+    .version     = "1.1.0",
     .author      = "ML6",
     .description = "Live developer HUD for XYZ coords, heading, clock & wanted stars. L1+R3 toggle HUD, L1+Triangle log.",
     .on_init     = on_init,
