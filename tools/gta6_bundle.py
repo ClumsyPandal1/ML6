@@ -241,7 +241,7 @@ INSTALL IN 3 STEPS
 1. Copy the entire `ML6` folder onto either:
      - USB drive root:       /ML6/         (shows as /mnt/usb0/ML6/ on PS5)
      - OR internal PS5 HDD:  /data/ML6/    (via FTP)
-2. Launch GTA VI on your jailbroken PS5 and load into Story Mode.
+2. Launch GTA VI on your jailbroken PS5 and load into the game.
 3. Inject `ML6.elf` to your PS5's payload loader (e.g. port 9021).
    When ready, you will see the "ML6 BY CLUMSYPANDALI" toast and a new `MODS`
    (+ `MOD OPTIONS`) tab inside Pause -> Settings right after AUDIO!
@@ -266,7 +266,6 @@ All mods load OFF safely by default. Enable any mod in Pause -> Settings -> MODS
 SAFETY & SOURCE CODE
 --------------------
 - Early alpha software: back up your saves and disable autosave before testing.
-- Use in Story Mode / offline testing only.
 - Source code & Developer SDK: https://github.com/ClumsyPandal1/ML6 (tag v0.1-alpha)
 """
 

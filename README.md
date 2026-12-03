@@ -29,7 +29,7 @@ ML6-v0.1-alpha/
 ```
 
 1. **Copy `ML6/`** onto your USB drive root (`/ML6/` → `/mnt/usb0/ML6/` on PS5) or to `/data/ML6/` via FTP.
-2. **Launch GTA VI** on jailbroken PS5 (FW 11.60, `PPSA38500 v01.002.001`) and load into **Story Mode**.
+2. **Launch GTA VI** on jailbroken PS5 (FW 11.60, `PPSA38500 v01.002.001`) and load into the game.
 3. **Send `ML6.elf`** to your PS5 payload loader — toggle mods ON in **Pause → Settings → MODS**, tune options in **MOD OPTIONS**, or hold **L1 + Touchpad** anytime for Panic Reset.
 
 | Preloaded Mod | Keybinds / Controls |
@@ -72,13 +72,12 @@ ML6-v0.1-alpha/
 | **Other PS5 Firmwares / PS5 Pro** | Untested |
 | **GTA VI `PPSA38500 v01.002.001`** | Supported & live-tested |
 | **Other GTA VI Title IDs / Patches** | Unsupported (loader rejects mismatched hook signatures) |
-| **Story Mode** | Supported alpha environment |
 
 > **Release: `v0.1-alpha` (early alpha).** **ML6 Core** + **ML6 Hub** (dedicated **Pause → Settings → MODS** tab with
 > hover descriptions, **14 simultaneous `.g6mod` plugins**, live `.g6patch` toggling, `G6SB v2` 12-slot bridge,
 > `TextDb::Find` custom text hook, Entity Pool reads, 2D HUD rendering, and promise-free weapon delivery)
 > are **live-proven on PS5 FW 11.60** (`67,500+` frames on `pid=152`/`210`, `50,526+` frames / 30+ min continuous
-> Story Mode soak on `pid=344`). **ML6 Mesh** multi-meshlet `.obj → .g6mesh` replacement is **experimental** (see [Known Issues](#known-issues--experimental-features)).
+> gameplay soak on `pid=344`). **ML6 Mesh** multi-meshlet `.obj → .g6mesh` replacement is **experimental** (see [Known Issues](#known-issues--experimental-features)).
 > Expect crashes. Back up your saves and disable autosave before testing.
 
 ## What Has and Has Not Been Tested
@@ -93,7 +92,7 @@ ML6-v0.1-alpha/
 | **RAGE 9 Entity Pool globals** (`0x0D827180`, `0x0DCECE80`, `0x0DCEBCB0`) | Live-confirmed via `gta6_probe.elf` on `pid=95`, `pid=115`, `pid=134`, `pid=210`, `pid=344` (`Veh=332-653/700`, `Ped=120-281/600`, `Obj=2580-9230/27500`) |
 | **Pause UI detection** (`ui_apps.h` `vtbl+0x38`) | Live-confirmed in Hub v6 & v7 (`pauseUi=1` in Pause, `pauseUi=2` in Settings) |
 | Hub **v4** & **v5** with the LAN daemon | Hub v4: ~26 min (`53,983` frames); Hub v5: 9 plugins at once (`15,071+` frames) |
-| Vehicle spawn through `0x06DDD370` (`vehicle_spawner.g6mod`) | Live-confirmed spawning vehicles in Story Mode on PS5 FW 11.60 (`pid=95`) |
+| Vehicle spawn through `0x06DDD370` (`vehicle_spawner.g6mod`) | Live-confirmed spawning vehicles in-game on PS5 FW 11.60 (`pid=95`) |
 | `gta6_probe` Duo Manager (`0x0C31F340`) | Live-confirmed (`meter=90, level=3` on `pid=95` & `pid=134`) |
 | Object spawn, animation and bone attachment | Through the **standalone** money-spread payload |
 
@@ -138,7 +137,7 @@ Requires a jailbroken PS5 with an ELF loader (`elfldr` on TCP `9021`) and Python
    - `plugins/*.g6mod` (and verified `.g6patch` files) → `gta6_mods/`
    - `examples/scripts/*.g6s` → `gta6_mods/scripts/` *(optional, for `vice_script_vm.g6mod`)*
    - `examples/meshes/gravity_gun.g6mesh` → `gta6_mods/meshes/` *(optional / experimental — for ML6 Mesh R&D testing with `mesh_importer.g6mod`)*
-3. Start GTA VI in Story Mode without any standalone hook ELF, then send the loader (we recommend `gta6_modloader_daemon.elf` — it is live-tested, enables live `Settings → MODS` `.g6patch` toggles, persists ON/OFF choices in `/data/gta6_mods/config.ini`, and serves `gta6_push.py` on TCP `9096`; one-shot `gta6_modloader.elf` exits after disk load and is not yet live-tested):
+3. Start GTA VI and load into the game without any standalone hook ELF, then send the loader (we recommend `gta6_modloader_daemon.elf` — it is live-tested, enables live `Settings → MODS` `.g6patch` toggles, persists ON/OFF choices in `/data/gta6_mods/config.ini`, and serves `gta6_push.py` on TCP `9096`; one-shot `gta6_modloader.elf` exits after disk load and is not yet live-tested):
    ```bash
    python3 tools/gta6_deploy.py <PS5_IP> loader/gta6_modloader_daemon.elf
    # Or one-shot disk/USB loader (no LAN port 9096, no config.ini persistence):

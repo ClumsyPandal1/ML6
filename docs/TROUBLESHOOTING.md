@@ -33,7 +33,7 @@ Crashes, linker errors and RAGE 9 quirks on `PPSA38500 v01.002.001`, tested on F
 
 ### `ERR: cannot reach ML6 Core` (port `9096`)
 - **Cause:** Port `9096` is served only by `gta6_modloader_daemon.elf`; the plain `gta6_modloader.elf` exits after loading your mods. After GTA VI exits, the daemon stops at the next request.
-- **Fix:** Launch Story Mode, then send `loader/gta6_modloader_daemon.elf` again.
+- **Fix:** Load into the game, then send `loader/gta6_modloader_daemon.elf` again.
 
 ### `ERR: no reply from the daemon`
 - **Cause:** Your PC's address is not allowed by `/data/gta6_mods/daemon_peers.txt` (if the daemon failed to start at all, `gta6_push.py` reports `ERR: cannot reach ML6 Core` instead). Without `daemon_peers.txt`, private LAN addresses (`10.x`, `172.16-31.x`, `192.168.x`) and loopback are accepted; with it, only listed IPv4 addresses (up to 8) are allowed, and an empty/unreadable file fails closed.
@@ -43,13 +43,13 @@ Crashes, linker errors and RAGE 9 quirks on `PPSA38500 v01.002.001`, tested on F
 - **Cause:** Files are in the wrong folder, do not end in `.g6mod`, or start with `_` or `.` (both are skipped).
 - **Fix:** Use `/data/gta6_mods/` (`.g6mod` / `.g6patch`), `/data/gta6_mods/meshes/` (`.g6mesh`), and `/data/gta6_mods/scripts/` (`.g6s`), or the same folders under `gta6_mods/` at the root of `usb0` or `usb1`. Mods live in RAM: send the loader again after each game launch.
 
-### `Waiting for GTA VI Story Mode to load`
+### `Waiting for GTA VI to load`
 - **Cause:** The game is still at the title or loading screen. The loader gives up after 300 seconds.
-- **Fix:** Load into Story Mode and send it again.
+- **Fix:** Load into the game and send it again.
 
 ### `script thread not ticking`
 - **Cause:** The Hub's script hook did not run in time. Script ticks continue while the game is paused, so pausing by itself is not the cause. Likely causes are a game that is still loading, hooks that are not installed, or a stalled game.
-- **Fix:** Get into Story Mode and check `gta6_push.py <PS5_IP> status` twice: `scr_f` should increase. If it does not, close the game fully, relaunch it, and send the loader once.
+- **Fix:** Load into the game and check `gta6_push.py <PS5_IP> status` twice: `scr_f` should increase. If it does not, close the game fully, relaunch it, and send the loader once.
 
 ### `binary context mismatch`
 - **Cause:** The bytes around a hook site do not match. The loader attaches exclusively to **`PPSA38500`** (while `gta6_probe.elf` can inspect other title IDs) and verifies all six Hub v7 hook sites (`PAD`, `SCR1`, `SCR2`, `TEXT_FIND`, `SETTINGS_POP`, `SETTINGS_TAB`) plus a 16-byte signature at the Hub cave.
@@ -57,7 +57,7 @@ Crashes, linker errors and RAGE 9 quirks on `PPSA38500 v01.002.001`, tested on F
 
 ### Custom 3D `.g6mesh` Push Fails or Times Out
 - **`mesh_importer.g6mod is not loaded`:** Load `examples/mesh_importer/mesh_importer.g6mod` first.
-- **`timed out waiting for donor model to stream`:** Unpause Story Mode before pushing a `.g6mesh` whose donor model is not yet streamed into `DrawableStore` so `REQUEST_MODEL` can run.
+- **`timed out waiting for donor model to stream`:** Unpause the game before pushing a `.g6mesh` whose donor model is not yet streamed into `DrawableStore` so `REQUEST_MODEL` can run.
 - **`status=-1` / `-2` / `-3` / `-4`:** `-1` = GPU allocation failed, `-2` = donor archetype/drawable not found, `-3` = all 4 swap slots full (run `gta6_push.py <IP> unmesh` first), `-4` = malformed `.g6mesh` header (recompile with `tools/gta6_mesh.py`).
 
 ### `.g6s` Script Push Rejected

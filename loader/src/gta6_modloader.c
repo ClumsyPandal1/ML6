@@ -496,7 +496,7 @@ static int wait_arena_ready(pid_t pid, uint64_t base) {
         }
         usleep(50000);
     }
-    printf("[gta6-modloader] ERROR: Hub installed but script thread not ticking (no tick within 3s). Enter Story Mode and send again.\n");
+    printf("[gta6-modloader] ERROR: Hub installed but script thread not ticking (no tick within 3s). Load into the game and send again.\n");
     return -1;
 }
 
@@ -2449,12 +2449,12 @@ int main(void) {
             if (ped_ok && (ui_ok || wait_s >= 15)) { ready = 1; break; }
         }
         if (wait_s % 5 == 0) {
-            printf("[gta6-modloader] Waiting for GTA VI Story Mode (%s) to load... (%ds)\n", G6MOD_TITLE_ID, wait_s);
+            printf("[gta6-modloader] Waiting for GTA VI (%s) to load... (%ds)\n", G6MOD_TITLE_ID, wait_s);
         }
         sleep(1);
     }
     if (pid < 0 || !ready) {
-        printf("[gta6-modloader] ERROR: GTA VI Story Mode did not load within 300s.\n");
+        printf("[gta6-modloader] ERROR: GTA VI did not load within 300s.\n");
         return 1;
     }
     printf("[gta6-modloader] Attached to GTA VI pid=%d base=0x%llx\n", (int)pid, (unsigned long long)base);

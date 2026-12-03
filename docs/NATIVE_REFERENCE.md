@@ -39,14 +39,14 @@ Found by static audit. Not reproduced on a PS5.
 - **`SET_FIRST_PERSON_MODE` (`0x06b189b0`):** Needs the camera metadata map (0x0D827360) loaded with key 0x2B95EA5E; a failed lookup leaves index 0xFFFFFFFF, which is then used for an out-of-bounds read.
 - **`IS_FIRST_PERSON_MODE_ACTIVE` (`0x06b1d160`):** Needs the camera metadata map (0x0D827360) loaded with key 0x2B95EA5E; a failed lookup leaves index 0xFFFFFFFF, which is then used for an out-of-bounds read.
 - **`FORCE_FIRST_PERSON_CAMERA` (`0x06b1bd30`):** Needs the camera metadata map (0x0D827360) loaded with key 0x2B95EA5E; a failed lookup leaves index 0xFFFFFFFF, which is then used for an out-of-bounds read. Same lookup; the rest of this native was not fully traced.
-- **`IS_WAYPOINT_ACTIVE` (`0x06d15650`):** Reads [0x0AFAB588]+0x2E without a NULL test. Call only with Story Mode loaded.
-- **`GET_PREV_WEATHER_TYPE_HASH_NAME` (`0x06bc7f00`):** Reads [0x0D796A38] without a NULL test. Call only with Story Mode loaded.
-- **`GET_NEXT_WEATHER_TYPE_HASH_NAME` (`0x06bc7ea0`):** Reads [0x0D796A38] without a NULL test. Call only with Story Mode loaded.
+- **`IS_WAYPOINT_ACTIVE` (`0x06d15650`):** Reads [0x0AFAB588]+0x2E without a NULL test. Call only while in-game.
+- **`GET_PREV_WEATHER_TYPE_HASH_NAME` (`0x06bc7f00`):** Reads [0x0D796A38] without a NULL test. Call only while in-game.
+- **`GET_NEXT_WEATHER_TYPE_HASH_NAME` (`0x06bc7ea0`):** Reads [0x0D796A38] without a NULL test. Call only while in-game.
 - **`TASK_TURN_PED_TO_FACE_ENTITY` (`0x06d2dbc0`):** A null ped handle is not harmless: if a task sequence is open, 0x030584D0 appends the task to it. Check the ped first.
 - **`TASK_LOOK_AT_ENTITY` (`0x06d3c3f0`):** A null ped handle is not harmless: if a task sequence is open, 0x030584D0 appends the task to it. Check the ped first.
 - **`TASK_HANDS_UP` (`0x06d1cbf0`):** A null ped handle is not harmless: if a task sequence is open, 0x030584D0 appends the task to it. Check the ped first.
 - **`TASK_SMART_FLEE_COORD` (`0x06d3ee10`):** A null ped handle is not harmless: if a task sequence is open, 0x030584D0 appends the task to it. Check the ped first.
-- **`GET_OTHER_PROTAGONIST` (`0x06c7c390`):** Reads [0x0DCEC720]+0x20 without a NULL test. Call only with Story Mode loaded.
+- **`GET_OTHER_PROTAGONIST` (`0x06c7c390`):** Reads [0x0DCEC720]+0x20 without a NULL test. Call only while in-game.
 - **`GET_CHARACTER_HASH` (`0x06caf400`):** Needs a non-NULL duo manager: 0x01642400 reads [0x0C31F340]+0x148 with no NULL test.
 - **`UI_PROMPT_REG_BEGIN` (`0x06c8d920`):** Needs a running RAGE script with a valid script handler: the handler lookup 0x028D14D0 can return NULL and the result is locked at +0x80 without a test (call at 0x06C8D9E7). The prompt belongs to whichever game script ticked that frame and can be cleaned up with it.
 - **`FREEZE_ENTITY_POSITION` (`0x06b641e0`):** Static disassembly only; test on non-player entities before wide use.

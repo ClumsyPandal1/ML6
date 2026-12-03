@@ -297,7 +297,7 @@
       "args": "none",
       "ret": "bool",
       "live_tested": false,
-      "caution": "Reads [0x0AFAB588]+0x2E without a NULL test. Call only with Story Mode loaded."
+      "caution": "Reads [0x0AFAB588]+0x2E without a NULL test. Call only while in-game."
     },
     {
       "name": "GET_WAYPOINT_COORDS",
@@ -751,7 +751,7 @@
       "args": "none",
       "ret": "u32",
       "live_tested": false,
-      "caution": "Reads [0x0D796A38] without a NULL test. Call only with Story Mode loaded."
+      "caution": "Reads [0x0D796A38] without a NULL test. Call only while in-game."
     },
     {
       "name": "GET_NEXT_WEATHER_TYPE_HASH_NAME",
@@ -761,7 +761,7 @@
       "args": "none",
       "ret": "u32",
       "live_tested": false,
-      "caution": "Reads [0x0D796A38] without a NULL test. Call only with Story Mode loaded."
+      "caution": "Reads [0x0D796A38] without a NULL test. Call only while in-game."
     },
     {
       "name": "SET_VEHICLE_FORWARD_SPEED",
@@ -1036,7 +1036,7 @@
       "args": "none",
       "ret": "handle16 partner ped",
       "live_tested": false,
-      "caution": "Reads [0x0DCEC720]+0x20 without a NULL test. Call only with Story Mode loaded."
+      "caution": "Reads [0x0DCEC720]+0x20 without a NULL test. Call only while in-game."
     },
     {
       "name": "GET_CHARACTER_HASH",

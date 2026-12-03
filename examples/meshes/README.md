@@ -9,7 +9,7 @@ Experimental runtime 3D mesh pipeline for **ML6** on GTA VI PS5 (`PPSA38500 v01.
 ## Quick Start (Bundled HL2 Gravity Gun)
 
 1. Ensure **`mesh_importer.g6mod`** (and **`gravity_gun.g6mod`**) are loaded in **ML6 Core**.
-2. Copy `examples/meshes/gravity_gun.g6mesh` to `/data/gta6_mods/meshes/` on your PS5 (or USB `gta6_mods/meshes/`) for automatic loading, **or** push it live while Story Mode is **unpaused**:
+2. Copy `examples/meshes/gravity_gun.g6mesh` to `/data/gta6_mods/meshes/` on your PS5 (or USB `gta6_mods/meshes/`) for automatic loading, **or** push it live while the game is **unpaused**:
    ```bash
    python3 tools/gta6_push.py <PS5_IP> mesh examples/meshes/gravity_gun.g6mesh
    ```

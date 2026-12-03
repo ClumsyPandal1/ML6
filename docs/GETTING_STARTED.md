@@ -74,7 +74,7 @@ g6_settings_unregister(api->eboot_base, st->sl,  MY_TAG);
 g6_settings_unregister(api->eboot_base, st->act, MY_TAG);
 ```
 
-For world-wide vehicle/ped/object scans, prefer the zero-allocation full-pool iterators `g6_world_for_each_vehicle()` / `g6_world_for_each_ped()` / `g6_world_for_each_object()` in `<gta6/pools.h>` instead of small fixed arrays (Story Mode routinely has 600+ live vehicles). See [`examples/vice_playground/vice_playground.c`](../examples/vice_playground/vice_playground.c) for a complete example combining native sliders, actions, Entity Pools (`<gta6/pools.h>`), 2D HUD (`<gta6/draw2d.h>`), and linear `WAIT()`-style cooperative fibers (`<gta6/fiber.h>`).
+For world-wide vehicle/ped/object scans, prefer the zero-allocation full-pool iterators `g6_world_for_each_vehicle()` / `g6_world_for_each_ped()` / `g6_world_for_each_object()` in `<gta6/pools.h>` instead of small fixed arrays (the game world routinely has 600+ live vehicles). See [`examples/vice_playground/vice_playground.c`](../examples/vice_playground/vice_playground.c) for a complete example combining native sliders, actions, Entity Pools (`<gta6/pools.h>`), 2D HUD (`<gta6/draw2d.h>`), and linear `WAIT()`-style cooperative fibers (`<gta6/fiber.h>`).
 
 ### An in-game text menu (Type 1 toast)
 
@@ -116,7 +116,7 @@ make
 > **Security:** the daemon runs any native code or byte patch it receives on TCP:9096, with no authentication. Without `/data/gta6_mods/daemon_peers.txt`, any device with a private LAN address can use it. The file is optional but recommended: list your PC's IPv4 address, one per line (up to 8). If the file exists but has no valid address, or cannot be read, every client is refused.
 
 1. Build the loader with `make loader` in the repository root.
-2. Start Story Mode, then send the daemon once per game launch:
+2. Load into the game, then send the daemon once per game launch:
    ```bash
    python3 tools/gta6_deploy.py "$PS5_HOST" loader/gta6_modloader_daemon.elf
    ```
@@ -143,11 +143,11 @@ make
 ### Option B: files on the PS5 (one-shot loader not yet live-tested)
 
 1. Copy `.g6mod` plugins and `.g6patch` files to `/data/gta6_mods/`, or to `gta6_mods/` on a USB drive (`usb0` or `usb1`).
-2. Start Story Mode and send `loader/gta6_modloader.elf`, once per game launch:
+2. Load into the game and send `loader/gta6_modloader.elf`, once per game launch:
    ```bash
    python3 tools/gta6_deploy.py "$PS5_HOST" loader/gta6_modloader.elf
    ```
-3. The loader waits for Story Mode, installs Hub v7, loads every `.g6mod` and `.g6patch` in name order, and posts a status toast pointing to **Pause → Settings → MODS**.
+3. The loader waits for the game world to load, installs Hub v7, loads every `.g6mod` and `.g6patch` in name order, and posts a status toast pointing to **Pause → Settings → MODS**.
 4. Any filename starting with `_` or `.` is skipped.
 
 ---

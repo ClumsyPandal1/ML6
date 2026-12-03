@@ -198,7 +198,7 @@ static inline void g6_video_restore_fps_state(const gta6_api_t *api, g6_video_fp
  *
  * WARNING:
  *   - Experimental (pending live PS5 test on a disposable session).
- *   - Story Mode mounts happen AFTER boot, so only post-boot loose lookups can match.
+ *   - Runtime mounts happen AFTER boot, so only post-boot loose lookups can match.
  *   - Do NOT unmount mid-session; return value is the engine-allocated fiDeviceRelative* or NULL. */
 static inline void *g6_fidev_mount_override_alloc(const gta6_api_t *api,
                                                   const char *prefix,

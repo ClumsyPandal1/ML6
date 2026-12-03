@@ -62,7 +62,7 @@ typedef struct {
 
 /* Per-tick script-thread snapshot passed to plugin on_tick() (~30/60 Hz) */
 typedef struct {
-    uint64_t local_ped;     /* live CPed* (0 if not in Story Mode) */
+    uint64_t local_ped;     /* live CPed* (0 if not in-game) */
     uint32_t script_frame;  /* monotonic script-thread tick counter */
     uint32_t game_frame;    /* fwTimer::sm_gameFrameCount (freezes while paused) */
     uint32_t game_time_ms;  /* fwTimer::sm_gameTimeInMilliseconds */

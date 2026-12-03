@@ -2,7 +2,7 @@
 
 Use this checklist on your TV to verify every feature of **ML6 Core + ML6 Hub (v7)** end-to-end before tagging a release.
 
-> **Before starting:** Load into **Story Mode**, disable autosave, and back up your save.
+> **Before starting:** Load into the game, disable autosave, and back up your save.
 
 ---
 
@@ -33,7 +33,7 @@ Use this checklist on your TV to verify every feature of **ML6 Core + ML6 Hub (v
 
 ## 3. Gravity Gun (`v1.5.2`) Gameplay & L1 Weapon Wheel Delivery
 
-- [ ] Unpause Story Mode: watch for the toast **`GRAVITY GUN EQUIPPED`** and confirm a launcher weapon is delivered cleanly into the Longarm slot on the L1 Weapon Wheel via promise-free `AddWeaponToInventory` (`0x03914BF0`). *(If missed or unarmed, press **L1 + D-Pad Right** while unarmed to add & equip it, or press **L1 + L3** for manual arm.)*
+- [ ] Unpause the game: watch for the toast **`GRAVITY GUN EQUIPPED`** and confirm a launcher weapon is delivered cleanly into the Longarm slot on the L1 Weapon Wheel via promise-free `AddWeaponToInventory` (`0x03914BF0`). *(If missed or unarmed, press **L1 + D-Pad Right** while unarmed to add & equip it, or press **L1 + L3** for manual arm.)*
 - [ ] Hold **L1** to open the native Weapon Wheel: confirm the equipped weapon sits cleanly in the Longarm slot. *(Note: overriding the bottom-right info card title string is still a known WIP item.)*
 - [ ] Tap **R2** (both hip-fire and while holding **L2**): confirm **ZERO** live rockets/spears fire (Hub v7 digital + analog R2 suppression).
 - [ ] **Vehicles:** **Keep holding L2** aimed at a nearby car → confirm cyan **`LOCK VEH R1 GRAB`** HUD banner → press **R1** to levitate (stay holding **L2**!) → **D-Pad Up/Down** to push/pull → press **R2** to launch (or release **L2** / press **Circle** to drop)!
@@ -67,5 +67,5 @@ Use this checklist on your TV to verify every feature of **ML6 Core + ML6 Hub (v
   ```
 - [ ] Push a verified `.g6patch`, toggle it OFF/ON in **Pause → Settings → MODS**, and confirm byte-exact restore.
 - [ ] **Panic Reset:** Hold **L1 + Touchpad** for ~3 seconds during gameplay → confirm all mods switch OFF and `Time Scale` resets to `1.0`.
-- [ ] **Cross-Relaunch Persistence:** Toggle 1–2 mods OFF in `Settings → MODS`, close GTA VI completely, relaunch Story Mode, send `gta6_modloader_daemon.elf`, and verify `/data/gta6_mods/config.ini` restores your exact ON/OFF selections.
+- [ ] **Cross-Relaunch Persistence:** Toggle 1–2 mods OFF in `Settings → MODS`, close GTA VI completely, relaunch and load into the game, send `gta6_modloader_daemon.elf`, and verify `/data/gta6_mods/config.ini` restores your exact ON/OFF selections.
 - [ ] *(Optional — advanced)* Verify one-shot `loader/gta6_modloader.elf` loading from `/data/gta6_mods/` or USB (`gta6_mods/`).

@@ -191,7 +191,7 @@ static inline uint32_t g6_pool_used_count(const gta6_api_t *api, uint32_t pool_g
 }
 
 /* Zero-allocation full-pool iterator (scans all live slots without fixed-array truncation or
- * fwScriptGuid allocations; Story Mode routinely has 600+ live vehicles and 6,000+ objects).
+ * fwScriptGuid allocations; the game world routinely has 600+ live vehicles and 6,000+ objects).
  * Return 0 from `cb` to continue scanning, or non-zero to stop early.
  * Returns the number of live entities visited. */
 typedef int (*g6_pool_iter_fn_t)(uint64_t entity_ptr, uint32_t slot_idx, void *user);
