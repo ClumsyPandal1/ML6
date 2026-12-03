@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """SPDX-License-Identifier: MIT
+Made by ClumsyPandali.
 gta6_xom_check.py — structural audit of GTA VI mod objects for PS5 execute-only memory (XOM).
 
 PS5 executable pages (.text) are execute-only: a data read from a code cave (string

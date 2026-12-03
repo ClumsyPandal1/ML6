@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: MIT
- * money_spread_lite.c — Full OG Money Spread v2.0 (8 Viral Poses + 5 Live Props + Hold-Freeze).
+ * money_spread_lite.c — Full OG Money Spread v2.2 (8 Viral Poses + 5 Live Props + Hold-Freeze).
  *
- * Open Menu with R3 + D-Pad Up, or trigger instant flex hotkeys:
+ * Open Menu with R1 + D-Pad Up, or trigger instant flex hotkeys:
  *   - L2 + R1 : In-Face 7-Bill Flex (auto-swaps to zoomed base_fp in 1st-Person!)
  *   - L2 + L1 : Dual 10-Bill Flex (5 RH + 5 LH bicep flex / true 2H _fp in 1st-Person!)
- *   - Menu (R3 + D-Pad Up):
+ *   - Menu (R1 + D-Pad Up):
  *       1. In-Face 7-Bill Flex       5. Wipe Tears w/ Cash
  *       2. Dual 10-Bill Flex         6. Money Phone (Brick)
  *       3. Dual Face Spread          7. Selfie Flex (L-Hand)
@@ -382,9 +382,9 @@ static int on_init(const gta6_api_t *api, void **ctx) {
     g_ms.auto_fp = 1u;
     g6_menu_init(&g_ms.menu, "MONEY SPREAD OG", "X: Flex  L/R: Prop  O: Close",
                  ITEMS, (uint32_t)(sizeof(ITEMS) / sizeof(ITEMS[0])),
-                 G6_BTN_R3, G6_BTN_UP, &g_ms);
+                 G6_BTN_R1, G6_BTN_UP, &g_ms);
     *ctx = &g_ms;
-    api->log("[money_spread] v2.1.0 OG ready (R3+Up Menu, L2+R1 In-Face Flex, L2+L1 Dual Flex)");
+    api->log("[money_spread] v2.2.0 OG ready (R1+Up Menu, L2+R1 In-Face Flex, L2+L1 Dual Flex)");
     return 0;
 }
 
@@ -580,9 +580,9 @@ static void on_unload(const gta6_api_t *api, void *ctx) {
 
 G6MOD_DEFINE(
     .name        = "Money Spread",
-    .version     = "2.1.0",
-    .author      = "ClumsyPandal1",
-    .description = "OG 8-pose viral cash flex (In-Face, Dual 10-Bill, Wipe Tears, Money Phone, Make It Rain) + 5 props! R3+Up or L2+R1/L1.",
+    .version     = "2.2.0",
+    .author      = "ClumsyPandali",
+    .description = "OG 8-pose viral cash flex (In-Face, Dual 10-Bill, Wipe Tears, Money Phone, Make It Rain) + 5 props! R1+Up or L2+R1/L1.",
     .on_init     = on_init,
     .on_pad      = on_pad,
     .on_tick     = on_tick,

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT
- * vice_tuner.g6mod — In-Depth Live Vehicle Tuner, Physics Garage & Nitro Boost (v2.0.0).
+ * vice_tuner.g6mod — In-Depth Live Vehicle Tuner, Physics Garage & Nitro Boost (v2.3.0).
  *
  * Combines live CHandlingData (0xB4E0F8B0) edits with per-frame Havok physics tuning so
  * every adjustment has immediate, unmistakable feel on any vehicle in Vice City:
@@ -12,7 +12,7 @@
  *     5. Toggle       : Car Auto-Fix       (auto-repairs vehicle deformation while driving)
  *     6. Action Button: Restore Car Stock  (restores all modified cars + resets physics)
  *
- *   In-Game Garage Menu (R3 + D-Pad Right) — 12 live controls + instant Presets:
+ *   In-Game Garage Menu (R1 + D-Pad Right) — 12 live controls + instant Presets:
  *     - Presets: Stock / Hypercar / Drift Spec / Monster Ram / Lowrider CoM
  *     - Top Speed, Turbo Accel, Super Brakes, Downforce Grip, Drift Mode, Mass, CoM Z,
  *       Auto-Fix, Live Telemetry HUD (MPH + active preset), Repair & Dump Info, Restore Stock
@@ -363,8 +363,8 @@ static int vt_init(const gta6_api_t *api, void **ctx) {
 
     g6_menu_init(&g_vt.menu, "VICE TUNER GARAGE", "L/R: Tune  X: Apply  L3: Nitro",
                  TUNER_ITEMS, (uint32_t)(sizeof(TUNER_ITEMS) / sizeof(TUNER_ITEMS[0])),
-                 G6_BTN_R3, G6_BTN_RIGHT, &g_vt);
-    api->log("[vice_tuner] v2.2.0 ready (Settings->MOD OPTIONS, R3+Right Garage, L3 Nitro)");
+                 G6_BTN_R1, G6_BTN_RIGHT, &g_vt);
+    api->log("[vice_tuner] v2.3.0 ready (Settings->MOD OPTIONS, R1+Right Garage, L3 Nitro)");
     return 0;
 }
 
@@ -600,9 +600,9 @@ static void vt_unload(const gta6_api_t *api, void *ctx) {
 
 G6MOD_DEFINE(
     .name        = "Vice Tuner",
-    .version     = "2.2.0",
-    .author      = "ML6",
-    .description = "Deep car tuner: Presets, Top Speed, Turbo Accel, Super Brakes, Downforce, Drift Mode, Auto-Fix, L3 Nitro! Menu: R3+Right.",
+    .version     = "2.3.0",
+    .author      = "ClumsyPandali",
+    .description = "Deep car tuner: Presets, Top Speed, Turbo Accel, Super Brakes, Downforce, Drift Mode, Auto-Fix, L3 Nitro! Menu: R1+Right.",
     .on_init     = vt_init,
     .on_pad      = vt_pad,
     .on_tick     = vt_tick,

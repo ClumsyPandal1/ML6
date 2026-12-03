@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """SPDX-License-Identifier: MIT
+Made by ClumsyPandali.
 gta6_sigscan.py — masked AOB signature scanner for GTA VI eboot.bin.
 
 Scans any decrypted PS5 GTA VI `eboot.bin` (ELF64) using the masked AOB byte

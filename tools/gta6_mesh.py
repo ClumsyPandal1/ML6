@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """SPDX-License-Identifier: MIT
+Made by ClumsyPandali.
 gta6_mesh.py — Custom 3D Model (.obj -> .g6mesh) Compiler for GTA VI PS5 (PPSA38500 v01.002.001).
 
 Compiles any standard Wavefront .obj 3D mesh (from Blender, Maya, etc.) into GTA VI PS5's

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """SPDX-License-Identifier: MIT
+Made by ClumsyPandali.
 gta6_new_mod.py — GTA VI PS5 (.g6mod) plugin project generator.
 
 Creates a compilable plugin skeleton.

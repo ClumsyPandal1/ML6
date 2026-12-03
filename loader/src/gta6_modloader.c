@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT
+ * Made by ClumsyPandali.
  * ML6 Core — Drop-In & LAN Hot-Reload Multi-Mod Plugin + .g6patch Loader for GTA VI PS5
  * (PPSA38500 v01.002.001, 100% ptrace-free DMAP, split-section XOM ELF64 relocator, Hub v7
  * dedicated MODS tab, Native Settings UI & Shared Settings Bridge G6SB v2).
@@ -7,8 +8,8 @@
  * (see LICENSE and LICENSE-GPL3). This source file itself is MIT-licensed.
  *
  * Build targets:
- *   gta6_modloader.elf        — One-shot drop-in loader (/data/gta6_mods & /mnt/usb0..1/gta6_mods)
- *   gta6_modloader_daemon.elf — Drop-in loader + persistent TCP:9096 LAN server & live .g6patch/config service (-DG6_DAEMON_MODE)
+ *   gta6_modloader.elf (ML6.elf) — One-shot drop-in loader (/data/ML6, /mnt/usb0..1/ML6 & gta6_mods)
+ *   gta6_modloader_daemon.elf    — Drop-in loader + persistent TCP:9096 LAN server & live .g6patch/config service (-DG6_DAEMON_MODE)
  */
 #include <arpa/inet.h>
 #include <dirent.h>
@@ -301,7 +302,8 @@ static void config_set_entry(const char *prefix, const char *id, int enabled) {
 /* Must be called while process rootdir is system root (inside load_all_disk_mods or helper) */
 static void load_config_ini_sysroot(void) {
     g_cfg_count = 0;
-    int fd = open(G6_CONFIG_FILE, O_RDONLY);
+    int fd = open("/data/ML6/config.ini", O_RDONLY);
+    if (fd < 0) fd = open(G6_CONFIG_FILE, O_RDONLY);
     if (fd < 0) return;
     char buf[4096];
     ssize_t n = read(fd, buf, sizeof(buf) - 1u);
@@ -631,7 +633,7 @@ static int ensure_hub_installed(pid_t pid, uint64_t base) {
     snprintf(want.str.ctrl_title,  sizeof(want.str.ctrl_title),  "MOD OPTIONS");
     snprintf(want.str.soundset,    sizeof(want.str.soundset),    "FRONTEND_MENU_SOUNDS");
     snprintf(want.str.empty_lbl,   sizeof(want.str.empty_lbl),   "No mods loaded");
-    snprintf(want.str.empty_desc,  sizeof(want.str.empty_desc),  "Copy .g6mod or .g6patch files to /data/gta6_mods");
+    snprintf(want.str.empty_desc,  sizeof(want.str.empty_desc),  "Copy .g6mod or .g6patch files to /data/ML6 or USB /ML6");
     snprintf(want.str.no_opt_lbl,  sizeof(want.str.no_opt_lbl),  "No active mod options");
     snprintf(want.str.no_opt_desc, sizeof(want.str.no_opt_desc), "Enable a mod in MODS to see its sliders & toggles here");
     snprintf(want.str.panic_msg,   sizeof(want.str.panic_msg),   "All mods turned OFF (Panic Reset)");
@@ -2084,6 +2086,7 @@ static int load_all_disk_mods(pid_t pid, uint64_t base) {
         return 0;
     }
 
+    mkdir("/data/ML6", 0777);
     mkdir("/data/gta6_mods", 0777);
     load_config_ini_sysroot();
 #ifdef G6_DAEMON_MODE
@@ -2091,12 +2094,21 @@ static int load_all_disk_mods(pid_t pid, uint64_t base) {
 #endif
     int total = 0;
     g_scan_failed = g_scan_pending = g_scan_patches = 0;
+    total += scan_and_load_dir(pid, base, "/data/ML6");
+    total += scan_and_load_dir(pid, base, "/mnt/usb0/ML6");
+    total += scan_and_load_dir(pid, base, "/mnt/usb1/ML6");
     total += scan_and_load_dir(pid, base, "/data/gta6_mods");
     total += scan_and_load_dir(pid, base, "/mnt/usb0/gta6_mods");
     total += scan_and_load_dir(pid, base, "/mnt/usb1/gta6_mods");
+    scan_and_load_scripts_dir(pid, base, "/data/ML6/scripts");
+    scan_and_load_scripts_dir(pid, base, "/mnt/usb0/ML6/scripts");
+    scan_and_load_scripts_dir(pid, base, "/mnt/usb1/ML6/scripts");
     scan_and_load_scripts_dir(pid, base, "/data/gta6_mods/scripts");
     scan_and_load_scripts_dir(pid, base, "/mnt/usb0/gta6_mods/scripts");
     scan_and_load_scripts_dir(pid, base, "/mnt/usb1/gta6_mods/scripts");
+    scan_and_load_meshes_dir(pid, base, "/data/ML6/meshes");
+    scan_and_load_meshes_dir(pid, base, "/mnt/usb0/ML6/meshes");
+    scan_and_load_meshes_dir(pid, base, "/mnt/usb1/ML6/meshes");
     scan_and_load_meshes_dir(pid, base, "/data/gta6_mods/meshes");
     scan_and_load_meshes_dir(pid, base, "/mnt/usb0/gta6_mods/meshes");
     scan_and_load_meshes_dir(pid, base, "/mnt/usb1/gta6_mods/meshes");
@@ -2458,9 +2470,9 @@ int main(void) {
         snprintf(body, sizeof(body), "%d mod(s), %d patch(es) ready\nPause -> Settings -> MODS",
                  count, g_scan_patches);
     } else {
-        snprintf(body, sizeof(body), "Active! Copy .g6mod / .g6patch to /data/gta6_mods\nPause -> Settings -> MODS");
+        snprintf(body, sizeof(body), "Active! Copy .g6mod to /data/ML6 or USB /ML6\nPause -> Settings -> MODS");
     }
-    if (hub_post_toast(pid, base, "GTA6 MODLOADER", body, 4.5f) != 0)
+    if (hub_post_toast(pid, base, "ML6 BY CLUMSYPANDALI", body, 4.5f) != 0)
         printf("[gta6-modloader] WARN: could not post the in-game status toast\n");
     printf("[gta6-modloader] Ready! %d mod(s), %d patch(es) loaded.\n", count, g_scan_patches);
 

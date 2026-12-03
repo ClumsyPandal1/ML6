@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """SPDX-License-Identifier: MIT
+Made by ClumsyPandali.
 gta6_search.py — Search the GTA VI ModSupport databases.
 
 Searches:

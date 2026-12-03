@@ -453,7 +453,7 @@ static void run(const gta6_api_t *api, double hz) {
         g6mod_desc.on_tick(api, &fr, ctx);
     }
     float start = g_pos[0];
-    pad.buttons = G6_BTN_L3 | G6_BTN_LEFT;
+    pad.buttons = G6_BTN_R3 | G6_BTN_LEFT;
     for (int i = 0; i <= (int)hz; ++i, ms += step) {
         fr.game_time_ms = (uint32_t)ms;
         g6mod_desc.on_pad(api, &pad, ctx);
@@ -485,6 +485,12 @@ static void wr_f(uint32_t rva, float v) {
 static float rd_f(uint32_t rva) {
     return *(const volatile float *)(uintptr_t)(g_mem + rva);
 }
+static void wr_i32(uint32_t rva, int32_t v) {
+    *(volatile int32_t *)(uintptr_t)(g_mem + rva) = v;
+}
+static int32_t rd_i32(uint32_t rva) {
+    return *(const volatile int32_t *)(uintptr_t)(g_mem + rva);
+}
 int main(void) {
     gta6_api_t api = mock_api();
     void *ctx = 0;
@@ -493,10 +499,11 @@ int main(void) {
     wr_f(G6_TIMESCALE_SCR_RVA,   0.28f);
     wr_f(G6_TIMESCALE_WHEEL_RVA, 0.30f);
     wr_f(G6_TIMESCALE_CRASH_RVA, 0.35f);
-    wr_f(G6_TIMESCALE_DEATH_RVA, 1.00f);
+    wr_f(G6_TIMESCALE_DEATH_RVA, 0.25f);
     wr_f(G6_TIMESCALE_EVENT_RVA, 0.40f);
     wr_f(G6_TIMESCALE_HITCH_RVA, 0.60f);
-    wr_f(G6_TIMESCALE_EFF_RVA,   0.35f);
+    wr_f(G6_TIMESCALE_EFF_RVA,   0.25f);
+    wr_i32(G6_TIMESCALE_MAX_MODE_RVA, 0);
     gta6_frame_t fr;
     memset(&fr, 0, sizeof(fr));
     fr.local_ped = 0x400000u;
@@ -504,12 +511,29 @@ int main(void) {
     g6mod_desc.on_tick(&api, &fr, ctx);
     assert(fabsf(rd_f(G6_TIMESCALE_CAM_RVA)   - 1.00f) < 1e-4f);
     assert(fabsf(rd_f(G6_TIMESCALE_CRASH_RVA) - 1.00f) < 1e-4f);
+    assert(fabsf(rd_f(G6_TIMESCALE_DEATH_RVA) - 1.00f) < 1e-4f);
     assert(fabsf(rd_f(G6_TIMESCALE_EVENT_RVA) - 1.00f) < 1e-4f);
     assert(fabsf(rd_f(G6_TIMESCALE_HITCH_RVA) - 1.00f) < 1e-4f);
     assert(fabsf(rd_f(G6_TIMESCALE_WHEEL_RVA) - 0.30f) < 1e-4f);
     assert(fabsf(rd_f(G6_TIMESCALE_SCR_RVA)   - 0.28f) < 1e-4f);
+    assert(rd_i32(G6_TIMESCALE_MAX_MODE_RVA) == 0);
     assert(fabsf(rd_f(G6_TIMESCALE_EFF_RVA)   - 0.28f) < 1e-4f);
+
+    /* Normal gameplay (no Bullet Time / wheel): unwanted layers clamp AND MAX_MODE locks = 1 */
+    wr_f(G6_TIMESCALE_SCR_RVA,   1.00f);
+    wr_f(G6_TIMESCALE_WHEEL_RVA, 1.00f);
+    wr_f(G6_TIMESCALE_DEATH_RVA, 0.25f);
+    wr_f(G6_TIMESCALE_HITCH_RVA, 0.20f);
+    wr_f(G6_TIMESCALE_EFF_RVA,   0.20f);
+    fr.script_frame = 2u;
+    g6mod_desc.on_tick(&api, &fr, ctx);
+    assert(fabsf(rd_f(G6_TIMESCALE_DEATH_RVA) - 1.00f) < 1e-4f);
+    assert(fabsf(rd_f(G6_TIMESCALE_HITCH_RVA) - 1.00f) < 1e-4f);
+    assert(rd_i32(G6_TIMESCALE_MAX_MODE_RVA) == 1);
+    assert(fabsf(rd_f(G6_TIMESCALE_EFF_RVA)   - 1.00f) < 1e-4f);
+
     g6mod_desc.on_unload(&api, ctx);
+    assert(rd_i32(G6_TIMESCALE_MAX_MODE_RVA) == 0);
     return 0;
 }
 """)

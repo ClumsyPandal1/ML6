@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """SPDX-License-Identifier: MIT
+Made by ClumsyPandali.
 gta6_sdk_doctor.py — One-command environment, toolchain, Hub XOM, plugin, database & doc health check.
 
 Usage:

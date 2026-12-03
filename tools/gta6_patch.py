@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """SPDX-License-Identifier: MIT
+Made by ClumsyPandali.
 gta6_patch.py — Authoring compiler, validator, and multi-update AOB porter for
 ML6 Core drop-in .g6patch files.
 

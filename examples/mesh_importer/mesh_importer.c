@@ -395,7 +395,7 @@ static void mi_unload(const gta6_api_t *api, void *ctx) {
 G6MOD_DEFINE(
     .name        = "Mesh Importer",
     .version     = "1.0.0",
-    .author      = "ML6",
+    .author      = "ClumsyPandali",
     .description = "Live custom 3D .obj/.g6mesh model importer for PS5 GPU memory! Push via gta6_push.py mesh.",
     .on_init     = mi_init,
     .on_pad      = NULL,

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT
+ * Made by ClumsyPandali.
  * gta6_probe.c — Live PS5 Diagnostic Probe for GTA VI (PPSA38500 v01.002.001).
  *
  * Reads (read-only, no ptrace) live GTA VI process state:

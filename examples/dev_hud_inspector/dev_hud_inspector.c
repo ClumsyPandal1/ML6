@@ -160,7 +160,7 @@ static void on_unload(const gta6_api_t *api, void *ctx) {
 G6MOD_DEFINE(
     .name        = "dev_hud_inspector",
     .version     = "1.1.0",
-    .author      = "ML6",
+    .author      = "ClumsyPandali",
     .description = "Live developer HUD for XYZ coords, heading, clock & wanted stars. L1+R3 toggle HUD, L1+Triangle log.",
     .on_init     = on_init,
     .on_pad      = on_pad,

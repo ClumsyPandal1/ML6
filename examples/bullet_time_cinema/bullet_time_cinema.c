@@ -200,7 +200,7 @@ static void on_unload(const gta6_api_t *api, void *ctx) {
 G6MOD_DEFINE(
     .name        = "Bullet Time Cinema",
     .version     = "1.2.0",
-    .author      = "ML6",
+    .author      = "ClumsyPandali",
     .description = "Matrix green-filter slow-mo bullet time & weather/lighting cycler. Hold L3+R1, L3+L1 weather, L3+Square time.",
     .on_init     = on_init,
     .on_pad      = on_pad,

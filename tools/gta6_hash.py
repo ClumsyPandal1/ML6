@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """SPDX-License-Identifier: MIT
+Made by ClumsyPandali.
 gta6_hash.py — GTA VI (RAGE 9 / PS5) Hash Calculator & Live Asset Checker.
 
 Computes:

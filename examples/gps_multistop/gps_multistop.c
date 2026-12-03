@@ -853,7 +853,7 @@ static void on_unload(const gta6_api_t *api, void *ctx) {
 G6MOD_DEFINE(
     .name        = "gps_multistop",
     .version     = "2.1.0",
-    .author      = "ClumsyPandal1",
+    .author      = "ClumsyPandali",
     .description = "Multi-stop GPS route planner + quiet corner HUD, pin toasts, NN+2-opt optimizer & MOD OPTIONS! Menu: R3+Down.",
     .on_init     = on_init,
     .on_pad      = on_pad,

@@ -207,7 +207,7 @@
 #define G6_TIMESCALE_SCR_RVA            0x0ABAB484u /* float layer 1: script time scale layer */
 #define G6_TIMESCALE_WHEEL_RVA          0x0ABAB488u /* float layer 2: weapon/radio wheel 0.10x slow-mo */
 #define G6_TIMESCALE_CRASH_RVA          0x0ABAB48Cu /* float layer 3: vehicle crash / impact / ragdoll slow-mo */
-#define G6_TIMESCALE_DEATH_RVA          0x0ABAB490u /* float layer 4: wasted / death cam slow-mo */
+#define G6_TIMESCALE_DEATH_RVA          0x0ABAB490u /* float layer 4: alive-player impact/reaction slow-mo (0x03C4D247 resets to 1.0f on death) */
 #define G6_TIMESCALE_EVENT_RVA          0x0ABAB494u /* float layer 5: combat / special event slow-mo */
 #define G6_TIMESCALE_HITCH_RVA          0x0ABAB498u /* float layer 6: fast-driving / crash streaming spike 0.20x auto-slow-mo */
 #define G6_TIMESCALE_MAX_MODE_RVA       0x0E7586B8u /* int32_t: 0 = min(layers), !=0 = max(layers) */

@@ -228,7 +228,7 @@ static void pg_unload(const gta6_api_t *api, void *ctx) {
 G6MOD_DEFINE(
     .name        = "Vice Playground",
     .version     = "1.1.0",
-    .author      = "ML6",
+    .author      = "ClumsyPandali",
     .description = "Hub v7 showcase: Settings sliders (Wanted, Time Scale), 2D HUD, nearby car boost & demo fiber mission.",
     .on_init     = pg_init,
     .on_pad      = NULL,

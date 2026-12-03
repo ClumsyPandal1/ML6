@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT
- * vehicle_spawner.c — GTA VI PS5 (.g6mod) 56-Vehicle Categorized Spawner & Garage v2.0.0!
+ * vehicle_spawner.c — GTA VI PS5 (.g6mod) 56-Vehicle Categorized Spawner & Garage v2.1.0!
  *
- * Open OEM Type 1 Menu with L3 + D-Pad Right:
+ * Open OEM Type 1 Menu with R3 + D-Pad Right:
  *   - 8 Categories (56 curated vehicles from models.h) via 0x06DDD370
  *   - Vehicle-aware spawn offset, -200m fallback ground snap & named spawn toast
  *   - Fix & Full Heal Car, Nitro Boost (55 m/s), and Toggle Engine On/Off
@@ -234,9 +234,9 @@ static int on_init(const gta6_api_t *api, void **ctx) {
                  "VEHICLE SPAWNER",
                  "L/R: Pick  X: Spawn  O: Close",
                  ITEMS, (uint32_t)(sizeof(ITEMS) / sizeof(ITEMS[0])),
-                 G6_BTN_L3, G6_BTN_RIGHT, &g_sp);
+                 G6_BTN_R3, G6_BTN_RIGHT, &g_sp);
     *ctx = &g_sp;
-    api->log("[vehicle_spawner] v2.0.0 ready (56 vehicles / 8 categories, L3 + D-Pad Right)");
+    api->log("[vehicle_spawner] v2.1.0 ready (56 vehicles / 8 categories, R3 + D-Pad Right)");
     return 0;
 }
 
@@ -257,9 +257,9 @@ static void on_unload(const gta6_api_t *api, void *ctx) {
 
 G6MOD_DEFINE(
     .name        = "vehicle_spawner",
-    .version     = "2.0.0",
-    .author      = "ML6",
-    .description = "Spawn 56 curated vehicles across 8 categories in front of you, heal/fix body, nitro & engine toggle. Menu: L3+Right.",
+    .version     = "2.1.0",
+    .author      = "ClumsyPandali",
+    .description = "Spawn 56 curated vehicles across 8 categories in front of you, heal/fix body, nitro & engine toggle. Menu: R3+Right.",
     .on_init     = on_init,
     .on_pad      = on_pad,
     .on_tick     = on_tick,

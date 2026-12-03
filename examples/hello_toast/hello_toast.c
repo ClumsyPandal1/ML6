@@ -55,7 +55,7 @@ static void on_unload(const gta6_api_t *api, void *ctx) {
 G6MOD_DEFINE(
     .name        = "hello_toast",
     .version     = "1.0.0",
-    .author      = "ML6",
+    .author      = "ClumsyPandali",
     .description = "Starter SDK test mod showing native Rockstar toasts, menu sound & DualSense rumble. Press L3+R3.",
     .on_init     = on_init,
     .on_pad      = on_pad,

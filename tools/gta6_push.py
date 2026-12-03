@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """SPDX-License-Identifier: MIT
+Made by ClumsyPandali.
 gta6_push.py — Zero-dependency LAN hot-reload client for ML6 Core (TCP port 9096).
 
 Commands:

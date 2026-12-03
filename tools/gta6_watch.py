@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """SPDX-License-Identifier: MIT
+Made by ClumsyPandali.
 gta6_watch.py — Rebuild, audit and hot-push a plugin on save; tail its logs (stdlib only).
 
 Watches a plugin directory, include/gta6/, mk/g6mod.mk and loader/g6mod_r.ld. On every save:

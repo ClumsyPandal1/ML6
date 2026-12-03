@@ -4,7 +4,7 @@
  * Showcase mod demonstrating high-level gameplay engineering on ML6 SDK:
  *   - 160-sample 20 Hz ring buffer (about 8s history) right in 16 KiB RW BSS
  *   - Automatically records either your active Vehicle or your Player Ped on foot
- *   - Hold L3 + D-Pad Left to smoothly scrub time backward at 2x speed with
+ *   - Hold R3 + D-Pad Left to smoothly scrub time backward at 2x speed with
  *     heading interpolation, DualSense rewind rumble & OEM whoosh audio
  *   - Positional + heading rollback only: pitch/roll, damage and world state are not restored.
  *   - Release to resume with velocity estimated from recorded positions.
@@ -63,7 +63,7 @@ static float lerp_angle(float a, float b, float t) {
 static int on_init(const gta6_api_t *api, void **ctx) {
     api->memset_fn(&g_rw, 0, sizeof(g_rw));
     *ctx = &g_rw;
-    api->log("[rewind_vice] v2.1.0 ready (hold L3 + D-Pad Left to VHS rewind 8s!)");
+    api->log("[rewind_vice] v2.2.0 ready (hold R3 + D-Pad Left to VHS rewind 8s!)");
     return 0;
 }
 
@@ -74,11 +74,11 @@ static void on_pad(const gta6_api_t *api, gta6_pad_t *pad, void *ctx) {
         __atomic_store_n(&r->want_rewind, 0u, __ATOMIC_RELEASE);
         return;
     }
-    uint32_t extra = G6_BTN_L1 | G6_BTN_R1 | G6_BTN_R3 | G6_BTN_SQUARE;
-    uint32_t held = ((pad->buttons & (G6_BTN_L3 | G6_BTN_LEFT)) == (G6_BTN_L3 | G6_BTN_LEFT)) &&
+    uint32_t extra = G6_BTN_L1 | G6_BTN_R1 | G6_BTN_L3 | G6_BTN_SQUARE;
+    uint32_t held = ((pad->buttons & (G6_BTN_R3 | G6_BTN_LEFT)) == (G6_BTN_R3 | G6_BTN_LEFT)) &&
                     ((pad->buttons & extra) == 0u);
     __atomic_store_n(&r->want_rewind, held ? 1u : 0u, __ATOMIC_RELEASE);
-    if (held) pad->suppress_mask |= (G6_BTN_L3 | G6_BTN_LEFT);
+    if (held) pad->suppress_mask |= (G6_BTN_R3 | G6_BTN_LEFT);
 }
 
 static uint32_t playback_index(const rw_state_t *r) {
@@ -233,9 +233,9 @@ static void on_unload(const gta6_api_t *api, void *ctx) {
 
 G6MOD_DEFINE(
     .name        = "rewind_vice",
-    .version     = "2.1.0",
-    .author      = "ML6",
-    .description = "Forza-style 8-second position & heading rewind on foot or in vehicles. Hold L3+D-Pad Left to scrub.",
+    .version     = "2.2.0",
+    .author      = "ClumsyPandali",
+    .description = "Forza-style 8-second position & heading rewind on foot or in vehicles. Hold R3+D-Pad Left to scrub.",
     .on_init     = on_init,
     .on_pad      = on_pad,
     .on_tick     = on_tick,

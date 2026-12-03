@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT
  * vice_devtools.c — Showcase GTA VI PS5 (.g6mod) Dev & Cinema Toolkit!
  *
- * Toggle OEM Rockstar Type 1 Menu with L3 + D-Pad Up:
+ * Toggle OEM Rockstar Type 1 Menu with R3 + D-Pad Up:
  *   1. Teleport to Waypoint (multi-tick ground Z lookup)
  *   2. Wanted Level (0..6 Stars via LAW::SET_WANTED_LEVEL 0x06BBBEA0!)
  *   3. Full Health Restore (GET_ENTITY_MAX_HEALTH + SET_ENTITY_HEALTH!)
@@ -159,7 +159,7 @@ static int on_init(const gta6_api_t *api, void **ctx) {
                  "X: Select  L/R: Cycle  O: Close",
                  MENU_ITEMS,
                  (uint32_t)(sizeof(MENU_ITEMS) / sizeof(MENU_ITEMS[0])),
-                 G6_BTN_L3, G6_BTN_UP, &g_dt);
+                 G6_BTN_R3, G6_BTN_UP, &g_dt);
     *ctx = &g_dt;
     return 0;
 }
@@ -211,9 +211,9 @@ static void on_unload(const gta6_api_t *api, void *ctx) {
 
 G6MOD_DEFINE(
     .name        = "vice_devtools",
-    .version     = "1.1.0",
-    .author      = "ML6",
-    .description = "Dev toolkit: waypoint teleport, wanted stars, full heal, nitro, slow-mo, clock & POV. L3+D-Pad Up.",
+    .version     = "1.2.0",
+    .author      = "ClumsyPandali",
+    .description = "Dev toolkit: waypoint teleport, wanted stars, full heal, nitro, slow-mo, clock & POV. R3+D-Pad Up.",
     .on_init     = on_init,
     .on_pad      = on_pad,
     .on_tick     = on_tick,

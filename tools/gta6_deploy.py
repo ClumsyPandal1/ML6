@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """SPDX-License-Identifier: MIT
+Made by ClumsyPandali.
 gta6_deploy.py — Send an ELF payload to a PS5 elfldr over LAN and stream its output (stdlib only).
 
 Usage:

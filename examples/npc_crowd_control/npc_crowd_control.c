@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT
- * npc_crowd_control.c — GTA VI PS5 (.g6mod) NPC & Crowd AI Director v2.0.0!
+ * npc_crowd_control.c — GTA VI PS5 (.g6mod) NPC & Crowd AI Director v2.1.0!
  *
- * Focus an NPC (8s auto-latch!) or toggle Scope -> CROWD 22M, open L3 + D-Pad Down:
+ * Focus an NPC (8s auto-latch!) or toggle Scope -> CROWD 22M, open R1 + D-Pad Down:
  *   0. Scope: 1 NPC / CROWD 22M (CPed pool scan within 22m, up to 16 NPCs)
  *   1. Stick Up! (TASK_HANDS_UP)
  *   2. Turn & Stare at Player
@@ -151,9 +151,9 @@ static int on_init(const gta6_api_t *api, void **ctx) {
                  "NPC DIRECTOR",
                  "L/R: Scope | X: Run | O: Close",
                  ITEMS, (uint32_t)(sizeof(ITEMS) / sizeof(ITEMS[0])),
-                 G6_BTN_L3, G6_BTN_DOWN, &g_nc);
+                 G6_BTN_R1, G6_BTN_DOWN, &g_nc);
     *ctx = &g_nc;
-    api->log("[npc_crowd_control] v2.0.0 ready (L3+Down: 8s target latch + CROWD 22M)");
+    api->log("[npc_crowd_control] v2.1.0 ready (R1+Down: 8s target latch + CROWD 22M)");
     return 0;
 }
 
@@ -209,9 +209,9 @@ static void on_unload(const gta6_api_t *api, void *ctx) {
 
 G6MOD_DEFINE(
     .name        = "npc_crowd_control",
-    .version     = "2.0.0",
-    .author      = "ML6",
-    .description = "Direct focused NPC (8s latch) or 22m crowd (hands up, stare, flee, combat) + Infinite Ammo. Menu: L3+Down.",
+    .version     = "2.1.0",
+    .author      = "ClumsyPandali",
+    .description = "Direct focused NPC (8s latch) or 22m crowd (hands up, stare, flee, combat) + Infinite Ammo. Menu: R1+Down.",
     .on_init     = on_init,
     .on_pad      = on_pad,
     .on_tick     = on_tick,

@@ -1012,7 +1012,7 @@ static void gg_unload(const gta6_api_t *api, void *ctx) {
 G6MOD_DEFINE(
     .name        = "Gravity Gun",
     .version     = "1.7.0",
-    .author      = "ML6",
+    .author      = "ClumsyPandali",
     .description = "HL2 Gravity Gun in your L1 Weapon Wheel! L2+R1 Grab, R2 Launch/Punt + 5 live MOD OPTIONS settings.",
     .on_init     = gg_init,
     .on_pad      = gg_pad,

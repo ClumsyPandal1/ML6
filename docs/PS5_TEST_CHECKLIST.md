@@ -51,7 +51,7 @@ Use this checklist on your TV to verify every feature of **ML6 Core + ML6 Hub (v
   - [ ] Adjust **Game Time Scale** float slider (1.0 → 0.3 → 1.0) and confirm slow-motion toggles cleanly.
   - [ ] Click **Boost Nearby Cars** action button and unpause: confirm nearby traffic surges forward.
   - [ ] Toggle **Vice Contract Mission** ON and unpause: confirm cooperative fiber mission (`fiber.h` `WAIT(ms)`) runs cleanly across waypoint + travel steps without hanging.
-- [ ] **`vice_tuner`:** Get inside any car, press **R3 + D-Pad Right** to open the handling tuner menu (`Top Speed`, `Mass`, `Aero Drag` multipliers + dump/restore), or tweak **`Car Top Speed Mult`** in `Settings → MODS`, and confirm vehicle physics changes and restores cleanly on disable.
+- [ ] **`vice_tuner`:** Get inside any car, press **R1 + D-Pad Right** to open the handling tuner menu (`Top Speed`, `Mass`, `Aero Drag` multipliers + dump/restore), or tweak **`Car Top Speed Mult`** in `Settings → MODS`, and confirm vehicle physics changes and restores cleanly on disable.
 - [ ] **`vice_script_vm`:** Trigger bundled `.g6s` hotkeys (`vice_escape.g6s` / `midnight_heist.g6s`) or live-push a script:
   ```bash
   python3 tools/gta6_push.py <PS5_IP> script examples/scripts/vice_escape.g6s

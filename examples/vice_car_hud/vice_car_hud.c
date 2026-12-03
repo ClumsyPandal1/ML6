@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT
- * vice_car_hud.g6mod — Vice City Racing Cockpit HUD (v2.0.0).
+ * vice_car_hud.g6mod — Vice City Racing Cockpit HUD (v2.1.0).
  *
  * A smoked-glass automotive cluster drawn entirely with untextured RAGE 9 2D quads:
  *   - 215-degree, 24-tick curved RPM tachometer (primary -> sunset gold -> hot redline, pulse >88%)
@@ -17,7 +17,7 @@
  *     3. Int Slider   : Car HUD Position  (0 Bottom-Right, 1 Bottom-Center, 2 Top-Right)
  *     4. Float Slider : Car HUD Scale     (0.75x - 1.30x, default 0.90x)
  *
- *   In-car hotkey: R3 + D-Pad Left cycles all 6 themes live (toast + UI click sound).
+ *   In-car hotkey: R3 + R1 cycles all 6 themes live (toast + UI click sound).
  *
  * ==================== 2D QUAD BUDGET (shared RAGE 9 queue 0x0C342EE0 = 400/frame) ====================
  * Every quad passes through HUD_QUAD_CAP (105):
@@ -417,7 +417,7 @@ static void hud_register(hud_t *h) {
             "Speed units: OFF = mph, ON = kmh", 0, G6_EXT_FLAG_PLUGIN);
     if (h->sl_theme < 0)
         h->sl_theme = g6_settings_register_int_slider(base, CHUD_TAG, "Car HUD Theme",
-            "0 OEM Rockstar, 1 Vice Neon, 2 Midnight Carbon, 3 Sunset Gold, 4 Matrix Emerald, 5 Stealth Minimal (R3+Left)",
+            "0 OEM Rockstar, 1 Vice Neon, 2 Midnight Carbon, 3 Sunset Gold, 4 Matrix Emerald, 5 Stealth Minimal (R3+R1)",
             0, 0, (int)(THEME_COUNT - 1u), 1, G6_EXT_FLAG_PLUGIN);
     if (h->sl_pos < 0)
         h->sl_pos = g6_settings_register_int_slider(base, CHUD_TAG, "Car HUD Position",
@@ -459,7 +459,7 @@ static int hud_init(const gta6_api_t *api, void **ctx) {
     g_hud.sl_units = g_hud.sl_theme = g_hud.sl_pos = g_hud.sl_scale = -1;
     hud_register(&g_hud);
     *ctx = &g_hud;
-    api->log("[vice_car_hud] v2.0.0 ready (6 themes, Settings->MOD OPTIONS, R3+Left cycles)");
+    api->log("[vice_car_hud] v2.1.0 ready (6 themes, Settings->MOD OPTIONS, R3+R1 cycles)");
     return 0;
 }
 
@@ -473,11 +473,14 @@ static void hud_pad(const gta6_api_t *api, gta6_pad_t *pad, void *ctx) {
     uint32_t b = pad->buttons;
     uint32_t bits = (uint32_t)pad->r2 | ((uint32_t)pad->l2 << 8) |
                     ((b & G6_BTN_R1) ? (1u << 16) : 0u) | ((b & G6_BTN_L3) ? (1u << 17) : 0u);
-    __atomic_store_n(&h->pad_bits, bits, __ATOMIC_RELEASE);
-    if ((pad->prev_buttons & G6_BTN_R3) && (b & G6_BTN_LEFT) && __atomic_load_n(&h->in_veh, __ATOMIC_ACQUIRE)) {
-        if (pad->pressed & G6_BTN_LEFT) __atomic_fetch_add(&h->theme_req, 1u, __ATOMIC_ACQ_REL);
-        pad->suppress_mask |= G6_BTN_LEFT;
+    int cyc = (pad->prev_buttons & G6_BTN_R3) && (b & G6_BTN_R1) &&
+              !(b & (G6_BTN_L3 | G6_BTN_DPAD)) && __atomic_load_n(&h->in_veh, __ATOMIC_ACQUIRE);
+    if (cyc) {
+        if (pad->pressed & G6_BTN_R1) __atomic_fetch_add(&h->theme_req, 1u, __ATOMIC_ACQ_REL);
+        pad->suppress_mask |= G6_BTN_R1;
+        bits &= ~(1u << 16);
     }
+    __atomic_store_n(&h->pad_bits, bits, __ATOMIC_RELEASE);
 }
 
 static void hud_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
@@ -535,9 +538,9 @@ static void hud_unload(const gta6_api_t *api, void *ctx) {
 
 G6MOD_DEFINE(
     .name        = "Vice Car HUD",
-    .version     = "2.0.0",
-    .author      = "ML6",
-    .description = "OEM & neon cockpit HUD: RPM arc, 7-seg speed, gear, T/B, HP, 6 themes (R3+Left in car).",
+    .version     = "2.1.0",
+    .author      = "ClumsyPandali",
+    .description = "OEM & neon cockpit HUD: RPM arc, 7-seg speed, gear, T/B, HP, 6 themes (R3+R1 in car).",
     .on_init     = hud_init,
     .on_pad      = hud_pad,
     .on_tick     = hud_tick,

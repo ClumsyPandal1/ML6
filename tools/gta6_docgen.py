@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """SPDX-License-Identifier: MIT
+Made by ClumsyPandali.
 gta6_docgen.py — generate the Markdown API & asset references from database/*.json
 and include/gta6/*.h. Never hand-edit the two generated files: change the source instead.
 

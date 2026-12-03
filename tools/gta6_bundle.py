@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """SPDX-License-Identifier: MIT
-gta6_bundle.py — Verify & package a ready-to-publish ML6 release archive.
+Made by ClumsyPandali.
+gta6_bundle.py — Verify & package ML6 PS5 release & developer SDK archives.
 
 Checks existing build output:
   1. Hub v7 blob entry-point offsets (pad@0x00, str_get@0xA0, script@0xC0, text_find@0x100,
@@ -9,11 +10,12 @@ Checks existing build output:
 It does not rebuild anything, so it cannot tell whether a plugin is older than its source: run
 `make bundle`, which builds first.
 
-The zip holds the loader ELFs, plugins, probe, all sources and build files needed to rebuild
-them (the loader ELFs link GPL-3.0-only code), tools, headers, databases, docs and tests.
+Outputs:
+  - dist/ML6-v0.1-alpha.zip      : End-user PS5 release (ML6.elf + preloaded ML6/ folder with 7 mods)
+  - dist/ml6-sdk-v0.1-alpha.zip  : Full Developer SDK, all 16 plugins, headers, tools, databases & GPL-3.0 sources
 
 Usage:
-  python3 tools/gta6_bundle.py           # verify & build release zip
+  python3 tools/gta6_bundle.py           # verify & build both release zips
   python3 tools/gta6_bundle.py --check   # verify only; also works inside the extracted zip
 """
 from __future__ import annotations
@@ -206,12 +208,111 @@ def verify_all() -> bool:
     return True
 
 
+RELEASE_PLUGINS = [
+    "examples/gravity_gun/gravity_gun.g6mod",
+    "examples/vice_car_hud/vice_car_hud.g6mod",
+    "examples/vehicle_spawner/vehicle_spawner.g6mod",
+    "examples/no_crash_slowmo/no_crash_slowmo.g6mod",
+    "examples/bullet_time_cinema/bullet_time_cinema.g6mod",
+    "examples/rewind_vice/rewind_vice.g6mod",
+    "examples/gps_multistop/gps_multistop.g6mod",
+]
+
+USER_RELEASE_README = """ML6 v0.1-alpha — Native GTA VI Mod Loader & 7-Mod Pack (PS5 FW 11.60, PPSA38500 v01.002.001)
+Made by ClumsyPandali
+
+WHAT IS INSIDE THIS ZIP
+-----------------------
+  ML6.elf      - The PS5 mod loader payload (ptrace-free Hub v7 + Pause -> Settings -> MODS UI)
+  ML6/         - Preloaded mods folder containing 7 curated plugins:
+                   * gravity_gun.g6mod        (v1.7.0)  Half-Life 2 Gravity Gun
+                   * vice_car_hud.g6mod       (v2.1.0)  Racing Cockpit HUD (6 themes, OEM default)
+                   * vehicle_spawner.g6mod    (v2.1.0)  56-Vehicle Spawner & Garage
+                   * no_crash_slowmo.g6mod    (v2.0.0)  Removes Crash / Hitch Auto Slow-Mo
+                   * bullet_time_cinema.g6mod (v1.2.0)  Matrix Bullet Time & Weather/Clock
+                   * rewind_vice.g6mod        (v2.2.0)  8-Second Forza Rewind
+                   * gps_multistop.g6mod      (v2.1.0)  Multi-Stop GPS Route Planner
+  README.txt   - This quick-start guide
+  LICENSE      - MIT License (plugins & SDK)
+  LICENSE-GPL3 - GNU GPL v3 License (ML6.elf links GPL-3.0 components)
+
+INSTALL IN 3 STEPS
+------------------
+1. Copy the entire `ML6` folder onto either:
+     - USB drive root:       /ML6/         (shows as /mnt/usb0/ML6/ on PS5)
+     - OR internal PS5 HDD:  /data/ML6/    (via FTP)
+2. Launch GTA VI on your jailbroken PS5 and load into Story Mode.
+3. Inject `ML6.elf` to your PS5's payload loader (e.g. port 9021).
+   When ready, you will see the "ML6 BY CLUMSYPANDALI" toast and a new `MODS`
+   (+ `MOD OPTIONS`) tab inside Pause -> Settings right after AUDIO!
+
+MOD CONTROLS CHEAT SHEET
+------------------------
+All mods load OFF safely by default. Enable any mod in Pause -> Settings -> MODS!
+
+* Gravity Gun         : Select from L1 Weapon Wheel (or L1+L3). Hold L2 + R1 Grab,
+                        D-Pad Up/Down Push/Pull, R2 Launch/Punt, Circle/release L2 Drop.
+* Vice Car HUD        : Automatic in vehicles. Press R3 + R1 in car to cycle 6 themes
+                        (OEM Rockstar, Vice Neon, Midnight, Sunset Gold, Matrix, Stealth).
+                        Scale/Position/Units inside Pause -> Settings -> MOD OPTIONS.
+* Vehicle Spawner     : Press R3 + D-Pad Right to open 56-vehicle menu + Fix/Nitro/Engine.
+* No Crash Slow-Mo    : Automatic once enabled. Optional "Real-Time Weapon Wheel" in MOD OPTIONS.
+* Bullet Time Cinema  : Hold L3 + R1 for Matrix slow-mo. L3 + L1 weather, L3 + Square time.
+* 8s Forza Rewind     : Hold R3 + D-Pad Left anytime on foot or driving to rewind at 2x.
+* GPS Multi-Stop      : Drop pins on the Pause Map (up to 8 stops). Whisper HUD sits quietly
+                        in the bottom-right corner. Press R3 + D-Pad Down for Route Planner.
+* Emergency Panic     : Hold L1 + Touchpad for ~3 seconds to turn ALL mods OFF cleanly.
+
+SAFETY & SOURCE CODE
+--------------------
+- Early alpha software: back up your saves and disable autosave before testing.
+- Use in Story Mode / offline testing only.
+- Source code & Developer SDK: https://github.com/ClumsyPandal1/ML6 (tag v0.1-alpha)
+"""
+
+
+def build_user_release_zip() -> Path:
+    dist_dir = ROOT / "dist"
+    dist_dir.mkdir(parents=True, exist_ok=True)
+    out_zip = dist_dir / f"ML6-v{VERSION}.zip"
+    tmp_zip = out_zip.with_suffix(".zip.tmp")
+    prefix = f"ML6-v{VERSION}"
+
+    expected = {
+        f"{prefix}/ML6.elf",
+        f"{prefix}/README.txt",
+        f"{prefix}/LICENSE",
+        f"{prefix}/LICENSE-GPL3",
+    } | {f"{prefix}/ML6/{Path(rel).name}" for rel in RELEASE_PLUGINS}
+
+    try:
+        with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+            zf.write(ROOT / "loader/gta6_modloader.elf", f"{prefix}/ML6.elf")
+            for rel in RELEASE_PLUGINS:
+                p = plugin_path(rel)
+                zf.write(p, f"{prefix}/ML6/{p.name}")
+            zf.writestr(f"{prefix}/README.txt", USER_RELEASE_README)
+            zf.write(ROOT / "LICENSE", f"{prefix}/LICENSE")
+            zf.write(ROOT / "LICENSE-GPL3", f"{prefix}/LICENSE-GPL3")
+
+        with zipfile.ZipFile(tmp_zip, "r") as zf:
+            names = set(zf.namelist())
+        if names != expected:
+            raise RuntimeError(f"user release zip mismatch: got {sorted(names)}, expected {sorted(expected)}")
+        tmp_zip.replace(out_zip)
+        return out_zip
+    except Exception:
+        if tmp_zip.exists():
+            tmp_zip.unlink()
+        raise
+
+
 def build_zip() -> Path:
     dist_dir = ROOT / "dist"
     dist_dir.mkdir(parents=True, exist_ok=True)
-    out_zip = dist_dir / f"ml6-v{VERSION}.zip"
+    out_zip = dist_dir / f"ml6-sdk-v{VERSION}.zip"
     tmp_zip = out_zip.with_suffix(".zip.tmp")  # an interrupted run must not leave a broken release
-    prefix = f"ml6-v{VERSION}"
+    prefix = f"ml6-sdk-v{VERSION}"
 
     try:
         with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
@@ -268,10 +369,15 @@ def main() -> int:
             print(f"[gta6-bundle] --check passed: Hub v{hub_version()} blob layout, 3 ELFs present, {len(REQUIRED_PLUGINS)} .g6mod structural audits. Nothing was run on a PS5.")
             return 0
 
-        out_zip = build_zip()
-        with zipfile.ZipFile(out_zip, "r") as zf:
-            count = len(zf.namelist())
-        print(f"[gta6-bundle] created {out_zip} ({out_zip.stat().st_size:,} bytes, {count} files)")
+        user_zip = build_user_release_zip()
+        with zipfile.ZipFile(user_zip, "r") as zf:
+            ucount = len(zf.namelist())
+        print(f"[gta6-bundle] created {user_zip} ({user_zip.stat().st_size:,} bytes, {ucount} files)")
+
+        sdk_zip = build_zip()
+        with zipfile.ZipFile(sdk_zip, "r") as zf:
+            scount = len(zf.namelist())
+        print(f"[gta6-bundle] created {sdk_zip} ({sdk_zip.stat().st_size:,} bytes, {scount} files)")
         return 0
     except (OSError, RuntimeError, zipfile.BadZipFile) as e:
         print(f"[FAIL] {e}", file=sys.stderr)

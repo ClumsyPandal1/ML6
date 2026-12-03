@@ -509,7 +509,7 @@ static void vm_unload(const gta6_api_t *api, void *ctx) {
 G6MOD_DEFINE(
     .name        = "Vice Script VM",
     .version     = "1.1.0",
-    .author      = "ML6",
+    .author      = "ClumsyPandali",
     .description = "Runs no-compiler plain-text .g6s scripts dropped in /data/gta6_mods/scripts/ or pushed over LAN.",
     .on_init     = vm_init,
     .on_pad      = vm_pad,
