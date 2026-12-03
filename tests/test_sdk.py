@@ -15,6 +15,7 @@ Verifies:
  10. Dev tool edge cases (CLI validation, partial replies, log wraparound, sigscan on a tiny ELF)
  11. Menu ownership, weather arguments and rewind timing against a mocked api (host only)
  12. Release hygiene: license files, no personal paths, database claims, generated docs
+ 13. DIN hairline vector stroke font geometry, rotation signs, draw guard & banner plate against mocked nat()
 
 Everything here runs on the host. Nothing is run on a PS5.
 """
@@ -1132,6 +1133,96 @@ int main(void) {
     print("[PASS] g6_script.c compiler, weapons.h Wheel rename/revert, packed sector coords & micro-font verified")
 
 
+def test_draw2d_vector_host() -> None:
+    """Verify DIN vector stroke font, rotation sign convention, draw guard & dark-glass banners."""
+    run_c(MOCK_C + r"""
+typedef struct {
+    float cx, cy, w, h, rot;
+    int r, g, b, a;
+} qlog_t;
+static qlog_t g_qlog[256];
+static uint32_t g_qn;
+
+static uint64_t qlog_nat(uint32_t rva, void *args) {
+    if (rva == G6_NAT_DRAW_QUAD_RVA && g_qn < 256u) {
+        const uint64_t *a = (const uint64_t *)args;
+        union { uint32_t u; float f; } ux = { (uint32_t)a[1] }, uy = { (uint32_t)a[2] },
+            uw = { (uint32_t)a[3] }, uh = { (uint32_t)a[4] }, ur = { (uint32_t)a[5] };
+        qlog_t *q = &g_qlog[g_qn++];
+        q->cx = ux.f; q->cy = uy.f; q->w = uw.f; q->h = uh.f; q->rot = ur.f;
+        q->r = (int)(uint32_t)a[6]; q->g = (int)(uint32_t)a[7];
+        q->b = (int)(uint32_t)a[8]; q->a = (int)(uint32_t)a[9];
+    }
+    return 0;
+}
+
+int main(void) {
+    gta6_api_t api = mock_api();
+    api.nat = qlog_nat;
+
+    /* 1. g6_draw_text_vec emits quads for GPS readout and respects *budget */
+    g_qn = 0u;
+    uint32_t cap = 80u;
+    uint32_t drawn = g6_draw_text_vec(&api, "0.3 mi  NE  1/5", 0.962f, 0.955f, 0.0135f,
+                                      g6_tx_rgba(0xF2, 0xF2, 0xEE, 215),
+                                      G6_TX_RIGHT | G6_TX_SHADOW, &cap);
+    assert(drawn > 0u && drawn <= 80u && drawn == g_qn && cap == 80u - drawn);
+
+    uint32_t tight = 5u;
+    uint32_t clipped = g6_draw_text_vec(&api, "0.3 mi  NE  1/5", 0.5f, 0.5f, 0.016f,
+                                        g6_tx_rgba(255, 255, 255, 255), G6_TX_LEFT, &tight);
+    assert(clipped == 5u && tight == 0u);
+
+    /* 2. Diagonal rotation sign matches 0x06E39785 (+v = (+sin r, +cos r)) */
+    g_qn = 0u;
+    uint32_t b = 16u;
+    g6_draw_text_vec(&api, "/", 0.5f, 0.5f, 0.018f, 0xFFFFFFFFu, G6_TX_LEFT, &b);
+    assert(g_qn == 1u && g_qlog[0].rot < -0.1f);
+
+    g_qn = 0u;
+    b = 16u;
+    g6_draw_text_vec(&api, "N", 0.5f, 0.5f, 0.018f, 0xFFFFFFFFu, G6_TX_LEFT, &b);
+    int has_pos_diag = 0;
+    for (uint32_t i = 0u; i < g_qn; ++i) {
+        if (g_qlog[i].rot > 0.1f) has_pos_diag = 1;
+    }
+    assert(has_pos_diag == 1);
+
+    /* 3. Proportional advance: narrow 'I' vs wide 'M' */
+    float wi = g6_text_vec_width("III", 0.016f);
+    float wm = g6_text_vec_width("MMM", 0.016f);
+    assert(wi > 0.0f && wi < wm * 0.5f);
+
+    /* 4. g6_draw_guard_begin stops same-(game_frame, write_buf) double-draw flash */
+    g6_draw_guard_t gd;
+    memset(&gd, 0, sizeof(gd));
+    volatile uint32_t *wbuf = (volatile uint32_t *)(g_mem + G6_DRAW_WRITE_BUF_RVA);
+    *wbuf = 0u;
+    assert(g6_draw_guard_begin(&api, &gd, 100u) == 1);
+    assert(g6_draw_guard_begin(&api, &gd, 100u) == 0);
+    *wbuf = 1u; /* render flip while paused keeps game_frame constant */
+    assert(g6_draw_guard_begin(&api, &gd, 100u) == 1);
+    assert(g6_draw_guard_begin(&api, &gd, 100u) == 0);
+    assert(g6_draw_guard_begin(&api, &gd, 101u) == 1);
+
+    /* 5. g6_draw_banner_micro_ex plate_a=0 vs dark pure-black plate_a=56 */
+    g_qn = 0u;
+    uint32_t q_no_plate = g6_draw_banner_micro_ex(&api, "NITRO", 0.5f, 0.958f, 0.0135f,
+                                                  242, 242, 238, 205, 0);
+    assert(q_no_plate > 0u && q_no_plate == g_qn);
+    for (uint32_t i = 0u; i < g_qn; ++i) assert(g_qlog[i].w < 0.05f); /* only glyph strokes */
+
+    g_qn = 0u;
+    uint32_t q_with_plate = g6_draw_banner_micro_ex(&api, "NITRO", 0.5f, 0.958f, 0.0135f,
+                                                    242, 242, 238, 205, 56);
+    assert(q_with_plate == q_no_plate + 1u);
+    assert(g_qlog[0].r == 0 && g_qlog[0].g == 0 && g_qlog[0].b == 0 && g_qlog[0].a == 56);
+    return 0;
+}
+""")
+    print("[PASS] draw2d.h DIN vector font, rotation signs, draw guard & dark-glass banners verified")
+
+
 def main() -> int:
     test_databases_and_memory_map()
     test_hash_vectors()
@@ -1147,6 +1238,7 @@ def main() -> int:
     test_settings_bridge_and_pools_host()
     test_mesh_compiler_and_format()
     test_g6script_and_weapons_host()
+    test_draw2d_vector_host()
     test_dev_tools()
     test_scaffolder_guards()
     if (ROOT / "loader/gta6_modloader.elf").is_file():

@@ -64,7 +64,7 @@ enum {
     G6S_OP_TOAST        = 0x10u, /* title=str[a<<2], body=str[b<<2], dur_tenths=c (0.1s..25.5s) */
     G6S_OP_SOUND        = 0x11u, /* play_sound_fe(next_word, "FRONTEND_MENU_SOUNDS") */
     G6S_OP_RUMBLE       = 0x12u, /* set_pad_shake(a*10 ms, b) */
-    G6S_OP_HUD_BANNER   = 0x13u, /* show micro-font HUD banner str[a<<2] for b*5 ticks */
+    G6S_OP_HUD_BANNER   = 0x13u, /* show DIN-vector bottom-center HUD banner str[a<<2] (clipped to 28 chars) for b*5 ticks */
 
     /* World & Gameplay Natives (strictly whitelisted) */
     G6S_OP_SET_WANTED   = 0x20u, /* set_wanted_level(a if b==0 else r[a]) */

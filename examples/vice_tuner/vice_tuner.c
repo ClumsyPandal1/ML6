@@ -102,6 +102,7 @@ typedef struct {
     saved_comp_t saved[MAX_SAVED_COMPS];
 
     g6_menu_t    menu;
+    g6_draw_guard_t draw_guard;
 } tuner_state_t;
 
 static tuner_state_t g_vt;
@@ -337,7 +338,7 @@ static int vt_init(const gta6_api_t *api, void **ctx) {
     api->memset_fn(&g_vt, 0, sizeof(g_vt));
     g_vt.speed_mult = 1.0f;
     g_vt.mass_mult  = 1.0f;
-    g_vt.hud_on     = 1;
+    g_vt.hud_on     = 0;
     *ctx = &g_vt;
 
     uint64_t base = api->eboot_base;
@@ -363,7 +364,7 @@ static int vt_init(const gta6_api_t *api, void **ctx) {
     g6_menu_init(&g_vt.menu, "VICE TUNER GARAGE", "L/R: Tune  X: Apply  L3: Nitro",
                  TUNER_ITEMS, (uint32_t)(sizeof(TUNER_ITEMS) / sizeof(TUNER_ITEMS[0])),
                  G6_BTN_R3, G6_BTN_RIGHT, &g_vt);
-    api->log("[vice_tuner] v2.1.0 ready (Settings->MOD OPTIONS, R3+Right Garage, L3 Nitro)");
+    api->log("[vice_tuner] v2.2.0 ready (Settings->MOD OPTIONS, R3+Right Garage, L3 Nitro)");
     return 0;
 }
 
@@ -559,20 +560,27 @@ static void vt_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
         g6_fix_vehicle_deformation(api, vh);
     }
 
-    /* Live Telemetry HUD (MPH + Nitro/Drift/Preset status) */
-    if (st->hud_on) {
+    /* Quiet bottom-center Telemetry HUD & Nitro hairline */
+    if ((nitro || st->hud_on) && g6_draw_guard_begin(api, &st->draw_guard, fr->game_frame)) {
         if (nitro) {
-            g6_draw_banner_micro(api, "NITRO BOOST", 0.5f, 0.042f, 0.018f, 65, 225, 255, 240);
-        } else {
-            uint32_t mph = (uint32_t)(st->speed_mps * 2.237f + 0.5f);
-            char line[40], num[16];
-            char *p = line, *end = line + sizeof(line) - 1u;
-            g6_f32_to_str(num, (float)mph, 0);
-            p = g6_menu_append(p, end, num);
-            p = g6_menu_append(p, end, " MPH ");
-            p = g6_menu_append(p, end, st->drift_on ? "DRIFT" : PRESETS[st->preset_idx % NUM_PRESETS].name);
-            *p = '\0';
-            g6_draw_banner_micro(api, line, 0.5f, 0.042f, 0.016f, 255, 115, 205, 235);
+            uint32_t ph = fr->script_frame & 15u;
+            int na = 120 + (int)(((ph < 8u) ? ph : (15u - ph)) * 10u);
+            g6_draw_rect(api, 0.5f, 0.945f, 0.14f, 0.003f, 65, 225, 255, na);
+        }
+        if (st->hud_on) {
+            if (nitro) {
+                g6_draw_banner_micro_ex(api, "NITRO", 0.5f, 0.958f, 0.0135f, 242, 242, 238, 205, 56);
+            } else {
+                uint32_t mph = (uint32_t)(st->speed_mps * 2.237f + 0.5f);
+                char line[40], num[16];
+                char *p = line, *end = line + sizeof(line) - 1u;
+                g6_f32_to_str(num, (float)mph, 0);
+                p = g6_menu_append(p, end, num);
+                p = g6_menu_append(p, end, " mph ");
+                p = g6_menu_append(p, end, st->drift_on ? "DRIFT" : PRESETS[st->preset_idx % NUM_PRESETS].name);
+                *p = '\0';
+                g6_draw_banner_micro_ex(api, line, 0.5f, 0.958f, 0.0135f, 242, 242, 238, 205, 56);
+            }
         }
     }
 }
@@ -592,7 +600,7 @@ static void vt_unload(const gta6_api_t *api, void *ctx) {
 
 G6MOD_DEFINE(
     .name        = "Vice Tuner",
-    .version     = "2.1.0",
+    .version     = "2.2.0",
     .author      = "ML6",
     .description = "Deep car tuner: Presets, Top Speed, Turbo Accel, Super Brakes, Downforce, Drift Mode, Auto-Fix, L3 Nitro! Menu: R3+Right.",
     .on_init     = vt_init,

@@ -124,6 +124,7 @@ typedef struct {
     float         lock_range;
     float         launch_speed;
     uint32_t      hud_on;
+    g6_draw_guard_t draw_guard;
 } gg_state_t;
 
 static gg_state_t g_gg;
@@ -461,7 +462,7 @@ static int gg_init(const gta6_api_t *api, void **ctx) {
         base, GG_TAG, "Grav HUD Reticle", "Show Gravity Gun crosshair & lock-on status banner",
         1u, G6_EXT_FLAG_PLUGIN);
 
-    api->log("[gravity_gun] v1.6.0 ready (5 MOD OPTIONS settings + L1 Wheel rename)");
+    api->log("[gravity_gun] v1.7.0 ready (5 MOD OPTIONS settings + L1 Wheel rename)");
     return 0;
 }
 
@@ -645,34 +646,6 @@ static __attribute__((noinline)) void gg_sync_flt(uint64_t base, int idx, uint32
     if (g6_settings_read_float(base, idx, &v, &seq) == 0 && seq != *last_seq) {
         *last_seq = seq;
         if (v >= lo && v <= hi) { *dst1 = v; if (dst2) *dst2 = v; }
-    }
-}
-
-static __attribute__((noinline)) void gg_banner(const gta6_api_t *api, const char *s,
-                                                float cy, float ch_h, int r, int g, int b, int a) {
-    uint32_t len = 0u;
-    while (s[len] != '\0' && len < 24u) len++;
-    if (len == 0u) return;
-    float row_h = ch_h * 0.2f, cw = row_h * 0.5625f, adv = cw * 4.0f;
-    float tw = (float)len * adv - cw;
-    g6_draw_rect(api, 0.5f, cy, tw + 0.018f, ch_h + 0.010f, 10, 12, 20, 210);
-    float x = 0.5f - tw * 0.5f, y0 = cy - ch_h * 0.5f;
-#pragma clang loop unroll(disable)
-    for (uint32_t i = 0u; i < len; ++i, x += adv) {
-        uint16_t mask = (s[i] == ' ') ? 0u : g6_draw_micro_mask(s[i]);
-        if (mask == 0u) continue;
-        float py = y0 + 0.5f * row_h;
-#pragma clang loop unroll(disable)
-        for (uint32_t row = 0u; row < 5u; ++row, py += row_h) {
-            uint32_t col = 0u;
-            while (col < 3u) {
-                if (!((mask >> (row * 3u + col)) & 1u)) { col++; continue; }
-                uint32_t c0 = col;
-                while (col < 3u && ((mask >> (row * 3u + col)) & 1u)) col++;
-                g6_draw_rect(api, x + (float)(col + c0) * (0.5f * cw), py,
-                             (float)(col - c0) * cw, row_h, r, g, b, a);
-            }
-        }
     }
 }
 
@@ -995,24 +968,27 @@ static void gg_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
         st->prev_held_pos[2] = cur.z;
     }
 
-    /* Render Gravity Gun 2D HUD (reticle + best-axis 3x5 micro-font status banner) */
-    if (!st->hud_on) return;
-    float rad = 0.012f, gap = 0.005f, thk = 0.0022f, bh = 0.015f;
-    int hr = 255, hg = 155, hb = 45, ha = 200;
-    const char *lbl = aiming ? "GRAV GUN AIM" : (const char *)0;
+    /* Render Gravity Gun 2D HUD (thin reticle + DIN vector action caption below center) */
+    if (!st->hud_on || !g6_draw_guard_begin(api, &st->draw_guard, fr->game_frame)) return;
+    float rad = 0.011f, gap = 0.005f, thk = 0.0016f;
+    int hr = 255, hg = 155, hb = 45, ha = 175;
+    const char *lbl = (const char *)0;
     if (st->held_ptr != 0ULL) {
-        rad = 0.020f; gap = 0.008f; thk = 0.0032f; bh = 0.017f;
-        hr = 255; hg = 95; hb = 210; ha = 240;
-        lbl = (st->held_kind == GG_KIND_VEH) ? "HOLD VEH R2 LAUNCH" :
-              (st->held_kind == GG_KIND_PED) ? "HOLD PED R2 LAUNCH" : "HOLD OBJ R2 LAUNCH";
+        rad = 0.018f; gap = 0.008f; thk = 0.0024f;
+        hr = 240; hg = 110; hb = 200; ha = 230;
+        lbl = "R2 LAUNCH";
     } else if (st->hover_ptr != 0ULL) {
-        rad = 0.017f; gap = 0.006f; thk = 0.0028f; bh = 0.017f;
-        hr = 60; hg = 255; hb = 220; ha = 235;
-        lbl = (st->hover_kind == GG_KIND_VEH) ? "LOCK VEH R1 GRAB" :
-              (st->hover_kind == GG_KIND_PED) ? "LOCK PED R1 GRAB" : "LOCK OBJ R1 GRAB";
+        rad = 0.015f; gap = 0.006f; thk = 0.0020f;
+        hr = 92; hg = 230; hb = 210; ha = 220;
+        lbl = "R1 GRAB";
     }
+    (void)aiming;
     g6_draw_crosshair(api, rad, gap, thk, hr, hg, hb, ha);
-    if (lbl) gg_banner(api, lbl, 0.06f, bh, hr, hg, hb, ha);
+    if (lbl) {
+        uint32_t rem = 48u;
+        g6_draw_text_vec(api, lbl, 0.5f, 0.534f, 0.0125f, g6_tx_rgba(0xF2, 0xF2, 0xEE, 185),
+                         G6_TX_CENTER | G6_TX_SHADOW, &rem);
+    }
 }
 
 static void gg_unload(const gta6_api_t *api, void *ctx) {
@@ -1035,7 +1011,7 @@ static void gg_unload(const gta6_api_t *api, void *ctx) {
 
 G6MOD_DEFINE(
     .name        = "Gravity Gun",
-    .version     = "1.6.1",
+    .version     = "1.7.0",
     .author      = "ML6",
     .description = "HL2 Gravity Gun in your L1 Weapon Wheel! L2+R1 Grab, R2 Launch/Punt + 5 live MOD OPTIONS settings.",
     .on_init     = gg_init,

@@ -28,6 +28,7 @@ typedef struct {
     int      pending_boost;
     float    mission_progress;
     uint32_t veh_pool_cnt;
+    g6_draw_guard_t draw_guard;
 
     g6_fiber_t fiber;
     uint8_t    fiber_stack[8192] __attribute__((aligned(16)));
@@ -135,7 +136,7 @@ static int pg_init(const gta6_api_t *api, void **ctx) {
         base, PG_TAG, "Vice Contract Mission", "Start linear fiber.h WAIT() demo mission",
         0, G6_EXT_FLAG_PLUGIN);
 
-    api->log("[vice_playground] registered native MODS tab controls");
+    api->log("[vice_playground] v1.1.0 registered native MODS tab controls");
     return 0;
 }
 
@@ -195,17 +196,19 @@ static void pg_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
     }
 
     if (!fr->paused && fr->local_ped) {
-        if (st->mission_on) {
-            g6_fiber_tick(&st->fiber, api, fr);
-            g6_draw_bar(api, 0.5f, 0.07f, 0.24f, 0.016f, st->mission_progress, 255, 110, 199, 220);
+        if (st->mission_on) g6_fiber_tick(&st->fiber, api, fr);
+        if (st->hud_on && (fr->script_frame & 7u) == 0u) {
+            st->veh_pool_cnt = g6_pool_used_count(api, G6_POOL_VEHICLE_RVA);
         }
-        if (st->hud_on) {
-            if ((fr->script_frame & 7u) == 0u) {
-                st->veh_pool_cnt = g6_pool_used_count(api, G6_POOL_VEHICLE_RVA);
+        if ((st->mission_on || st->hud_on) && g6_draw_guard_begin(api, &st->draw_guard, fr->game_frame)) {
+            if (st->mission_on) {
+                g6_draw_bar(api, 0.5f, 0.946f, 0.16f, 0.0045f, st->mission_progress, 255, 110, 199, 200);
             }
-            g6_draw_crosshair(api, 0.014f, 0.005f, 0.0025f, 255, 110, 199, 220);
-            g6_draw_rect(api, 0.91f, 0.10f, 0.09f, 0.05f, 12, 12, 18, 170);
-            g6_draw_7seg_uint(api, st->veh_pool_cnt, 0.94f, 0.10f, 0.012f, 0.028f, 0.003f, 255, 110, 199, 240);
+            if (st->hud_on) {
+                g6_draw_crosshair(api, 0.012f, 0.005f, 0.0018f, 255, 110, 199, 175);
+                g6_draw_7seg_uint(api, st->veh_pool_cnt, 0.962f, 0.50f, 0.0065f, 0.015f, 0.0018f,
+                                  242, 242, 238, 165);
+            }
         }
     }
 }
@@ -224,7 +227,7 @@ static void pg_unload(const gta6_api_t *api, void *ctx) {
 
 G6MOD_DEFINE(
     .name        = "Vice Playground",
-    .version     = "1.0.0",
+    .version     = "1.1.0",
     .author      = "ML6",
     .description = "Hub v7 showcase: Settings sliders (Wanted, Time Scale), 2D HUD, nearby car boost & demo fiber mission.",
     .on_init     = pg_init,

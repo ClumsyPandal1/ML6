@@ -681,12 +681,14 @@ void *g6_get_script_global_ptr(const gta6_api_t *api, uint32_t program_id, uint3
 ```c
 uint64_t g6_draw_f2u64(float f);
 uint64_t g6_draw_clamp_u8(int v);
-void g6_draw_rect_rot(const gta6_api_t *api, float x, float y, float w, float h, float rot_deg, int r, int g, int b, int a);
+void g6_draw_rect_rot(const gta6_api_t *api, float x, float y, float w, float h, float rot_rad, int r, int g, int b, int a);
 void g6_draw_rect(const gta6_api_t *api, float x, float y, float w, float h, int r, int g, int b, int a);
 void g6_draw_sprite_uv(const gta6_api_t *api, uint64_t dict_hash, uint64_t tex_hash, float x, float y, float w, float h, float rot_deg, int r, int g, int b, int a, float u0, float v0, float u1, float v1);
 void g6_draw_sprite(const gta6_api_t *api, uint64_t dict_hash, uint64_t tex_hash, float x, float y, float w, float h, float rot_deg, int r, int g, int b, int a);
 void g6_draw_set_order(const gta6_api_t *api, int32_t selector);
 int g6_has_txd_loaded(const gta6_api_t *api, uint64_t dict_hash);
+uint32_t g6_draw_write_buf(const gta6_api_t *api);
+int g6_draw_guard_begin(const gta6_api_t *api, g6_draw_guard_t *guard, uint32_t game_frame);
 void g6_draw_bar(const gta6_api_t *api, float x, float y, float w, float h, float frac, int r, int g, int b, int a);
 void g6_draw_crosshair(const gta6_api_t *api, float arm_len, float gap, float thick, int r, int g, int b, int a);
 void g6_draw_7seg_digit(const gta6_api_t *api, uint32_t digit, float cx, float cy, float w, float h, float t, int r, int g, int b, int a);
@@ -696,6 +698,12 @@ uint32_t g6_draw_micro_count_runs(uint16_t mask, int *use_vert);
 uint32_t g6_draw_micro_glyph(const gta6_api_t *api, char ch, float x0, float y0, float cw, float ch_h, int r, int g, int b, int a, uint32_t budget);
 uint32_t g6_draw_text_micro_ex(const gta6_api_t *api, const char *text, float x, float y, float char_h, int r, int g, int b, int a, uint32_t max_quads);
 uint32_t g6_draw_text_micro(const gta6_api_t *api, const char *text, float x, float y, float char_h, int r, int g, int b, int a);
+uint32_t g6_tx_rgba(int r, int g, int b, int a);
+void g6_tx_quad(const gta6_api_t *api, float cx, float cy, float w, float h, float rot_rad, uint32_t rgba);
+float g6_tx_run(const gta6_api_t *api, const char *s, float x_norm, float y_top, float cap_h, uint32_t rgba, uint32_t *budget);
+float g6_text_vec_width(const char *s, float cap_h);
+uint32_t g6_draw_text_vec(const gta6_api_t *api, const char *s, float x, float y_top, float cap_h, uint32_t rgba, uint32_t flags, uint32_t *budget);
+uint32_t g6_draw_banner_micro_ex(const gta6_api_t *api, const char *text, float cx, float cy, float char_h, int tr, int tg, int tb, int ta, int plate_a);
 uint32_t g6_draw_banner_micro(const gta6_api_t *api, const char *text, float cx, float cy, float char_h, int tr, int tg, int tb, int ta);
 ```
 

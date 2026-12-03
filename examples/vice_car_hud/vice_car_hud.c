@@ -1,51 +1,40 @@
 /* SPDX-License-Identifier: MIT
- * vice_car_hud.g6mod — Vice City Racing Cockpit HUD (v1.0.0).
+ * vice_car_hud.g6mod — Vice City Racing Cockpit HUD (v2.0.0).
  *
  * A smoked-glass automotive cluster drawn entirely with untextured RAGE 9 2D quads:
  *   - 215-degree, 24-tick curved RPM tachometer (primary -> sunset gold -> hot redline, pulse >88%)
- *   - Hero 7-segment speedometer on an inset LCD plate + MPH / KMH unit label
+ *   - Hero 7-segment speedometer on an inset LCD plate + crisp DIN-vector mph / kmh unit label
  *   - Framed gear badge (R / N / 1..6) driven by a 6-speed gearbox sim calibrated to the
  *     vehicle's live CHandlingData top speed (+0xA8), with spring RPM drop/bounce on shifts,
  *     idle revving on R2 while stationary and a shift-up flash near the redline
- *   - THR / BRK live analog bars (DualSense R2 / L2), vehicle HP bar, BRK / HBK / BST status
- *     pills, 8-way compass and session MAX speed
- *   - 0.35 s eased fade + slide in/out when entering / leaving a vehicle
+ *   - T / B analog bars (DualSense R2 / L2), vehicle HP bar, minimal BRK/HBK/BST tell-tales
+ *     and session peak speed (7-segment)
+ *   - 0.35 s eased fade + horizontal slide in/out + frame write-buffer draw guard
  *
  *   Pause -> Settings -> MOD OPTIONS (4 native controls, owner tag 'CHUD'):
- *     1. Toggle       : Car HUD Units     (OFF = MPH, ON = KM/H)
- *     2. Int Slider   : Car HUD Theme     (0 Vice Neon, 1 Forza Clean, 2 Midnight Gold, 3 Matrix Emerald)
+ *     1. Toggle       : Car HUD Units     (OFF = mph, ON = kmh)
+ *     2. Int Slider   : Car HUD Theme     (0 OEM Rockstar .. 5 Stealth Minimal)
  *     3. Int Slider   : Car HUD Position  (0 Bottom-Right, 1 Bottom-Center, 2 Top-Right)
- *     4. Float Slider : Car HUD Scale     (0.75x - 1.30x)
+ *     4. Float Slider : Car HUD Scale     (0.75x - 1.30x, default 0.90x)
  *
- *   In-car hotkey: R3 + D-Pad Left cycles the 4 themes live (UI click sound).
+ *   In-car hotkey: R3 + D-Pad Left cycles all 6 themes live (toast + UI click sound).
  *
  * ==================== 2D QUAD BUDGET (shared RAGE 9 queue 0x0C342EE0 = 400/frame) ====================
- * Every quad goes through hud_quad(), which counts and hard-refuses anything past HUD_QUAD_CAP (145).
- * Exact worst case of the MANDATORY layer (micro-font costs = min(h_runs, v_runs) per glyph):
- *
- *   Card: neon trim glow + smoked glass + glass sheen + top neon accent bar ......   4
- *   RPM arc: 24 ticks (one quad each, unlit / partial / lit) + 1 redline halo ......  25
- *   Speed: inset LCD plate (1) + 7-seg digits clamped 0..399 (5 + 7 + 7) ...........  20
- *   Unit label "MPH" / "KMH" (M3 P4 H3 / K4 M3 H3) ................................  10
- *   Gear badge: frame + inner (2) + glyph (max 6: "6" = 6 segs, "R" = 5 segs + leg)   8
- *   THR / BRK vertical bars: 2 tracks + 2 fills ...................................   4
- *   HP bar: track + fill ..........................................................   2
- *   Pills BRK/HBK/BST: 3 capsules + lit text (BRK 15 + HBK 13 + BST 14) ...........  45
- *   Compass (worst "SE" = 5 + 5) ..................................................  10
- *   Peak speed digits clamped 0..399 (hundreds <= 5, tens/ones <= 6) ...............  17
- *                                                                          TOTAL = 145
- * OPTIONAL captions "MAX" (12) and "HP" (7) are only drawn if they fit entirely in the remaining
- * budget. They always fit in normal driving (~95-125 mandatory quads) and are skipped only in the
- * extreme case (all three pills lit together with near-worst digits), so the HUD never exceeds 145.
- * Unlit pills are text-less glass capsules (like real dash tell-tales). That is how the full feature
- * set fits in 145 quads.
+ * Every quad passes through HUD_QUAD_CAP (105):
+ *   Card backdrop + thin top accent bar ...........................................   2
+ *   RPM arc (24 radial ticks via atan2f radians + 1 redline halo) .................  25
+ *   Speed LCD plate (1) + 7-seg digits clamped 0..399 (max 5+7+7) .................  20
+ *   DIN-vector unit label ("mph" / "kmh" with shadow) ............................. ~14
+ *   Gear badge (frame + inner + 7-seg R/N/1..6) ...................................   8
+ *   T / B vertical bars (4) + DIN labels (max ~10) ................................  14
+ *   HP bar (2) + BRK/HBK/BST minimal tell-tales (3) + peak speed digits (max 15) ..  20
+ *                                                                   TYPICAL / MAX = 78 / 103
  */
 #include <gta6/sdk.h>
 
 #define CHUD_TAG      G6_TAG4('C', 'H', 'U', 'D')
-#define HUD_QUAD_CAP  145u
+#define HUD_QUAD_CAP  105u
 #define AX            0.5625f /* 16:9: one height-unit horizontally = 0.5625 of screen width */
-#define ROT_SIGN      1.0f    /* +1: positive g6_draw_rect_rot degrees rotate clockwise on screen */
 #define ARC_TICKS     24
 #define ARC_START     (-107.5f)
 #define ARC_STEP      (215.0f / 23.0f)
@@ -54,34 +43,45 @@
 
 /* Layout in "height units" (hu): 1 hu = full screen height; x is aspect-corrected by AX. */
 #define CARD_W   0.420f
-#define CARD_H   0.270f
+#define CARD_H   0.264f
 #define ARC_CY   (-0.020f)
 #define ARC_R    0.088f
 #define PLATE_CY (-0.014f)
 #define COL_X    0.152f
 #define GEAR_Y   (-0.064f)
-#define BAR_Y    (-0.030f)
-#define BAR_H    0.084f
+#define BAR_Y    (-0.024f)
+#define BAR_H    0.082f
 #define HP_Y     0.064f
-#define PILL_Y   0.102f
+#define PILL_Y   0.100f
 
 #define C_WHITE  0xFFFFFFu
 #define C_BLACK  0x000000u
-#define C_INK    0x07080Cu
+#define C_INK    0x030406u
 
 typedef struct {
-    uint32_t pri;   /* digits, text, low-RPM ticks */
-    uint32_t acc;   /* trim, accent bar, gear frame, throttle */
-    uint32_t mid;   /* mid-RPM sunset gold */
-    uint32_t red;   /* redline / brake */
-    uint32_t glass; /* smoked glass tint */
+    uint32_t pri;     /* digits, text, low-RPM ticks */
+    uint32_t acc;     /* accent hairline, gear frame, throttle */
+    uint32_t mid;     /* mid-RPM sunset gold */
+    uint32_t red;     /* redline / brake */
+    uint32_t glass;   /* smoked glass tint (linear HDR: keep dark!) */
+    uint8_t  glass_a; /* smoked glass alpha */
+    uint8_t  bar_a;   /* top hairline alpha */
 } hud_theme_t;
 
-static const hud_theme_t THEMES[4] = {
-    { 0x00F0FFu, 0xFF3CA6u, 0xFFB347u, 0xFF2A4Au, 0x120C2Eu }, /* 0 Vice Neon: cyan / magenta / indigo */
-    { 0xF5F7FAu, 0x38B6FFu, 0xFFC93Cu, 0xFF2E4Cu, 0x0B0D11u }, /* 1 Forza Clean: white / sky / carbon */
-    { 0xFFD166u, 0xFF9F1Cu, 0xFF8A1Cu, 0xE0213Fu, 0x1A1817u }, /* 2 Midnight Gold: champagne / amber */
-    { 0x38FF78u, 0xA8FFC8u, 0xE8FF3Au, 0xFF3030u, 0x061A10u }, /* 3 Matrix Emerald: neon green / mint */
+#define THEME_COUNT 6u
+
+static const hud_theme_t THEMES[THEME_COUNT] = {
+    { 0xF2F2EEu, 0xD8DCE0u, 0xE8A838u, 0xE03038u, 0x010102u, 165u, 110u }, /* 0 OEM Rockstar */
+    { 0xD8FCFFu, 0xFF4CA8u, 0xFFB84Cu, 0xFF2E4Au, 0x030106u, 170u, 190u }, /* 1 Vice Neon */
+    { 0xF5F7FAu, 0x48AEF8u, 0xF0BA38u, 0xEB2E48u, 0x010203u, 175u, 165u }, /* 2 Midnight Carbon */
+    { 0xFFE094u, 0xFF9C2Au, 0xFF7822u, 0xE02440u, 0x030201u, 170u, 175u }, /* 3 Sunset Gold */
+    { 0x58FF8Cu, 0xA8FFD0u, 0xD8F844u, 0xFF3838u, 0x010302u, 170u, 175u }, /* 4 Matrix Emerald */
+    { 0xEBEBE6u, 0x8E96A0u, 0xC89E48u, 0xC8383Eu, 0x000000u, 120u,  65u }, /* 5 Stealth Minimal */
+};
+
+static const char *const THEME_NAMES[THEME_COUNT] = {
+    "OEM Rockstar", "Vice Neon", "Midnight Carbon",
+    "Sunset Gold", "Matrix Emerald", "Stealth Minimal"
 };
 
 /* 7-seg masks (bit 0=top 1=tr 2=br 3=bot 4=bl 5=tl 6=mid): digits 0..9, then N, R (R adds a leg). */
@@ -91,8 +91,6 @@ static const uint8_t SEG[12] = { 0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07,
 
 /* Upshift point of each gear as a fraction of the vehicle's top speed. */
 static const float GEAR_TOP[6] = { 0.24f, 0.40f, 0.56f, 0.72f, 0.87f, 1.04f };
-
-static const char *const COMPASS[8] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
 
 typedef struct {
     const gta6_api_t *api;
@@ -121,54 +119,61 @@ typedef struct {
     float    spd, peak, top, rpm, rpm_v, hp, thr, brk;
     int      gear;    /* -1 = R, 0 = N, 1..6 */
     int      reverse;
-    uint32_t compass;
     int      hbk, bst;
+    g6_draw_guard_t draw_guard;
 } hud_t;
 
 static hud_t g_hud;
 
 /* ==================== Drawing primitives (budget-governed) ==================== */
 
-static __attribute__((noinline)) void hud_quad(hud_t *h, float x, float y, float w, float hh,
-                                               float rot, uint32_t rgb, int a) {
+static __attribute__((noinline)) void hud_emit_rot(hud_t *h, float cx, float cy, float nw, float nh,
+                                                   float rot_rad, uint32_t rgb, int a) {
     int aa = (int)((float)a * h->fade);
     if (aa <= 0 || h->quads >= HUD_QUAD_CAP) return;
     h->quads++;
-    g6_draw_rect_rot(h->api, h->ox + x * h->s * AX, h->oy + y * h->s, w * h->s * AX, hh * h->s, rot,
+    g6_draw_rect_rot(h->api, h->ox + cx * h->s * AX, h->oy + cy * h->s, nw, nh, rot_rad,
                      (int)((rgb >> 16) & 0xFFu), (int)((rgb >> 8) & 0xFFu), (int)(rgb & 0xFFu), aa);
+}
+
+static __attribute__((noinline)) void hud_quad(hud_t *h, float x, float y, float w, float hh,
+                                               uint32_t rgb, int a) {
+    hud_emit_rot(h, x, y, w * h->s * AX, hh * h->s, 0.0f, rgb, a);
+}
+
+/* Aspect-exact rotated radial bar in RADIANS matching 0x06E39785 (+v = (+sin r, +cos r)). */
+static __attribute__((noinline)) void hud_rot_bar(hud_t *h, float cx, float cy, float w_hu, float h_hu,
+                                                  float sn, float cs, uint32_t rgb, int a) {
+    float k = g6_sqrtf(sn * sn * AX * AX + cs * cs);
+    if (k < 0.001f) k = 0.001f;
+    float rot = g6_atan2f(-sn * AX, cs);
+    hud_emit_rot(h, cx, cy, w_hu * h->s * AX / k, h_hu * h->s * k, rot, rgb, a);
 }
 
 static __attribute__((noinline)) void hud_seg7(hud_t *h, uint32_t idx, float cx, float cy, float w,
                                                float hgt, float t, uint32_t rgb, int a) {
+    static const int8_t SX[7] = { 0, 1, 1, 0, -1, -1, 0 };
+    static const int8_t SY[7] = { -2, -1, 1, 2, 1, -1, 0 };
     uint32_t m = SEG[idx];
     float hw = w * 0.5f, hh = hgt * 0.5f, qh = hgt * 0.25f;
-    if (m & 0x01u) hud_quad(h, cx,      cy - hh, w, t,  0.0f, rgb, a);
-    if (m & 0x02u) hud_quad(h, cx + hw, cy - qh, t, hh, 0.0f, rgb, a);
-    if (m & 0x04u) hud_quad(h, cx + hw, cy + qh, t, hh, 0.0f, rgb, a);
-    if (m & 0x08u) hud_quad(h, cx,      cy + hh, w, t,  0.0f, rgb, a);
-    if (m & 0x10u) hud_quad(h, cx - hw, cy + qh, t, hh, 0.0f, rgb, a);
-    if (m & 0x20u) hud_quad(h, cx - hw, cy - qh, t, hh, 0.0f, rgb, a);
-    if (m & 0x40u) hud_quad(h, cx,      cy,      w, t,  0.0f, rgb, a);
-    if (idx == SEG_R) /* diagonal leg: middle-center -> bottom-right (atan(0.5w / 0.5h) = 28.6 deg) */
-        hud_quad(h, cx + hw * 0.5f, cy + qh, t, hh * 1.13f, -28.6f * ROT_SIGN, rgb, a);
+    for (uint32_t i = 0u; i < 7u; ++i) {
+        if ((m & (1u << i)) == 0u) continue;
+        float sw = SX[i] ? t : w;
+        float sh = SX[i] ? hh : t;
+        hud_quad(h, cx + (float)SX[i] * hw, cy + (float)SY[i] * qh, sw, sh, rgb, a);
+    }
+    if (idx == SEG_R) hud_rot_bar(h, cx + hw * 0.5f, cy + qh, t, hh * 1.138f, -0.479f, 0.878f, rgb, a);
 }
 
-/* Centered micro-font text. Optional text is drawn only if it fits the remaining budget entirely. */
+/* Centered DIN-vector text inside the card budget. */
 static __attribute__((noinline)) void hud_text(hud_t *h, const char *str, float xc, float ytop,
-                                               float ch, uint32_t rgb, int a, int optional) {
-    uint32_t n = 0u, cost = 0u;
-    for (; str[n] != '\0'; ++n) {
-        int uv = 0;
-        cost += g6_draw_micro_count_runs(g6_draw_micro_mask(str[n]), &uv);
-    }
+                                               float ch, uint32_t rgb, int a) {
     int aa = (int)((float)a * h->fade);
+    if (aa <= 0 || h->quads >= HUD_QUAD_CAP) return;
     uint32_t rem = HUD_QUAD_CAP - h->quads;
-    if (aa <= 0 || n == 0u || rem == 0u || (optional && cost > rem)) return;
-    float w = (float)(4u * n - 1u) * ch * 0.2f;
-    h->quads += g6_draw_text_micro_ex(h->api, str, h->ox + (xc - w * 0.5f) * h->s * AX,
-                                      h->oy + ytop * h->s, ch * h->s,
-                                      (int)((rgb >> 16) & 0xFFu), (int)((rgb >> 8) & 0xFFu),
-                                      (int)(rgb & 0xFFu), aa, rem);
+    uint32_t col = (rgb << 8) | (uint32_t)(aa & 0xFF);
+    h->quads += g6_draw_text_vec(h->api, str, h->ox + xc * h->s * AX, h->oy + ytop * h->s,
+                                 ch * h->s, col, G6_TX_CENTER | G6_TX_SHADOW, &rem);
 }
 
 static uint32_t lerp_rgb(uint32_t a, uint32_t b, float t) {
@@ -188,32 +193,31 @@ static uint32_t tick_color(const hud_theme_t *th, float t) {
 }
 
 static void hud_vbar(hud_t *h, float x, float frac, uint32_t rgb) {
-    hud_quad(h, x, BAR_Y, 0.011f, BAR_H, 0.0f, C_WHITE, 26);
+    hud_quad(h, x, BAR_Y, 0.011f, BAR_H, C_WHITE, 24);
     float fh = BAR_H * g6_clampf(frac, 0.0f, 1.0f);
-    if (fh > 0.0008f) hud_quad(h, x, BAR_Y + (BAR_H - fh) * 0.5f, 0.0075f, fh, 0.0f, rgb, 240);
+    if (fh > 0.0008f) hud_quad(h, x, BAR_Y + (BAR_H - fh) * 0.5f, 0.0075f, fh, rgb, 235);
 }
 
-static void hud_pill(hud_t *h, float x, const char *label, int lit, uint32_t rgb) {
-    if (!lit) {
-        hud_quad(h, x, PILL_Y, 0.062f, 0.026f, 0.0f, C_WHITE, 20);
-        return;
-    }
-    hud_quad(h, x, PILL_Y, 0.062f, 0.026f, 0.0f, rgb, 230);
-    hud_text(h, label, x, PILL_Y - 0.006f, 0.012f, C_INK, 255, 0);
+static void hud_pill(hud_t *h, float x, int lit, uint32_t rgb) {
+    hud_quad(h, x, PILL_Y, 0.048f, 0.010f, lit ? rgb : C_WHITE, lit ? 235 : 22);
 }
 
 /* ==================== Cockpit render ==================== */
 
 static void hud_draw(hud_t *h) {
-    const hud_theme_t *th = &THEMES[(uint32_t)h->theme & 3u];
+    uint32_t ti = (uint32_t)h->theme;
+    if (ti >= THEME_COUNT) ti = 0u;
+    const hud_theme_t *th = &THEMES[ti];
     float k = h->fade_k;
     float e = k * k * (3.0f - 2.0f * k); /* smoothstep ease */
     float s = h->scale;
 
     float half_w = 0.5f * CARD_W * s * AX, half_h = 0.5f * CARD_H * s;
     h->ox = (h->pos == 1) ? 0.5f : (1.0f - 0.035f - half_w);
-    h->oy = (h->pos == 2) ? (0.055f + half_h) : (1.0f - 0.055f - half_h);
-    h->oy += (1.0f - e) * 0.025f * ((h->pos == 2) ? -1.0f : 1.0f); /* slide in from the screen edge */
+    if (h->pos == 2)      h->oy = 0.130f + half_h; /* below GTA VI native compass */
+    else if (h->pos == 1) h->oy = 0.830f - half_h; /* above native subtitles */
+    else                  h->oy = 0.942f - half_h; /* above bottom-right GPS line */
+    if (h->pos != 1) h->ox += (1.0f - e) * 0.035f; /* clean horizontal slide-in */
     h->s = s;
     h->fade = e;
     h->quads = 0u;
@@ -222,11 +226,9 @@ static void hud_draw(hud_t *h) {
     float rpm = g6_clampf(h->rpm, 0.0f, 1.0f);
     int hot = (rpm > 0.88f);
 
-    /* ---- Layered smoked-glass card (4) ---- */
-    hud_quad(h, 0.0f, 0.0f, CARD_W + 0.008f, CARD_H + 0.008f, 0.0f, th->acc, 60);
-    hud_quad(h, 0.0f, 0.0f, CARD_W, CARD_H, 0.0f, th->glass, 205);
-    hud_quad(h, 0.0f, -CARD_H * 0.25f, CARD_W, CARD_H * 0.5f, 0.0f, C_WHITE, 10);
-    hud_quad(h, 0.0f, -CARD_H * 0.5f + 0.0022f, CARD_W, 0.0044f, 0.0f, th->acc, 245);
+    /* ---- Smoked-glass card + thin top accent hairline (2) ---- */
+    hud_quad(h, 0.0f, 0.0f, CARD_W, CARD_H, th->glass, (int)th->glass_a);
+    hud_quad(h, 0.0f, -CARD_H * 0.5f + 0.0011f, CARD_W, 0.0022f, th->acc, (int)th->bar_a);
 
     /* ---- Curved 24-tick RPM tachometer (24 + 1 halo) ---- */
     float lit_f = rpm * (float)ARC_TICKS;
@@ -234,12 +236,14 @@ static void hud_draw(hud_t *h) {
     float part  = lit_f - (float)lit_n;
     if (hot) {
         int li = (lit_n > ARC_TICKS - 1) ? (ARC_TICKS - 1) : lit_n;
-        float deg = ARC_START + (float)li * ARC_STEP, rad = g6_deg2rad(deg);
-        hud_quad(h, ARC_R * g6_sinf(rad), ARC_CY - ARC_R * g6_cosf(rad), 0.024f, 0.036f,
-                 deg * ROT_SIGN, th->red, (int)(55.0f + pulse * 80.0f));
+        float rad = g6_deg2rad(ARC_START + (float)li * ARC_STEP);
+        float sn = g6_sinf(rad), cs = g6_cosf(rad);
+        hud_rot_bar(h, ARC_R * sn, ARC_CY - ARC_R * cs, 0.024f, 0.036f,
+                    sn, cs, th->red, (int)(55.0f + pulse * 80.0f));
     }
     for (int i = 0; i < ARC_TICKS; ++i) {
-        float deg = ARC_START + (float)i * ARC_STEP, rad = g6_deg2rad(deg);
+        float rad = g6_deg2rad(ARC_START + (float)i * ARC_STEP);
+        float sn = g6_sinf(rad), cs = g6_cosf(rad);
         int   major = ((i & 3) == 0) || (i == ARC_TICKS - 1);
         float r = major ? (ARC_R - 0.0035f) : ARC_R;
         uint32_t col = tick_color(th, ((float)i + 0.5f) / (float)ARC_TICKS);
@@ -252,17 +256,16 @@ static void hud_draw(hud_t *h) {
         } else if (i >= ARC_TICKS - 3) {
             col = th->red; a = 70;          /* dim redline zone */
         } else {
-            col = C_WHITE; a = 34;          /* unlit dark-glass tick */
+            col = C_WHITE; a = 32;          /* unlit dark-glass tick */
         }
-        hud_quad(h, r * g6_sinf(rad), ARC_CY - r * g6_cosf(rad), 0.0062f, major ? 0.020f : 0.013f,
-                 deg * ROT_SIGN, col, a);
+        hud_rot_bar(h, r * sn, ARC_CY - r * cs, 0.0062f, major ? 0.020f : 0.013f, sn, cs, col, a);
     }
 
     /* ---- Hero 7-segment speedometer on an inset LCD plate (20) ---- */
     float conv = h->kmh ? 3.6f : 2.2369363f;
     uint32_t sv = (uint32_t)(h->spd * conv + 0.5f);
     if (sv > 399u) sv = 399u;
-    hud_quad(h, 0.0f, PLATE_CY, 0.122f, 0.064f, 0.0f, C_BLACK, 150);
+    hud_quad(h, 0.0f, PLATE_CY, 0.122f, 0.064f, C_BLACK, 130);
     uint32_t nd = (sv >= 100u) ? 3u : ((sv >= 10u) ? 2u : 1u);
     float dx = (float)(nd - 1u) * 0.017f;
     do {
@@ -270,7 +273,7 @@ static void hud_draw(hud_t *h) {
         sv /= 10u;
         dx -= 0.034f;
     } while (sv != 0u);
-    hud_text(h, h->kmh ? "KMH" : "MPH", 0.0f, PLATE_CY + 0.040f, 0.012f, th->pri, 175, 0);
+    hud_text(h, h->kmh ? "kmh" : "mph", 0.0f, PLATE_CY + 0.038f, 0.013f, th->pri, 165);
 
     /* ---- Gear badge (8) ---- */
     uint32_t gcol, gidx;
@@ -281,12 +284,13 @@ static void hud_draw(hud_t *h) {
     if (h->gear >= 1 && h->gear < 6 && rpm > 0.90f && g6_sinf(h->t * 50.0f) > 0.0f) {
         gcol = th->red; gly = C_WHITE; /* shift-up flash */
     }
-    hud_quad(h, COL_X, GEAR_Y, 0.060f, 0.076f, 0.0f, gcol, 235);
-    hud_quad(h, COL_X, GEAR_Y, 0.052f, 0.068f, 0.0f, C_INK, 235);
+    hud_quad(h, COL_X, GEAR_Y, 0.060f, 0.076f, gcol, 235);
+    hud_quad(h, COL_X, GEAR_Y, 0.052f, 0.068f, C_INK, 235);
     hud_seg7(h, gidx, COL_X, GEAR_Y, 0.024f, 0.044f, 0.0066f, gly, 255);
 
-    /* ---- Compass + THR / BRK bars (left column) ---- */
-    hud_text(h, COMPASS[h->compass & 7u], -COL_X, -0.110f, 0.016f, th->pri, 235, 0);
+    /* ---- T / B analog bars (left column) ---- */
+    hud_text(h, "T", -COL_X - 0.012f, BAR_Y - BAR_H * 0.5f - 0.020f, 0.0115f, th->pri, 125);
+    hud_text(h, "B", -COL_X + 0.012f, BAR_Y - BAR_H * 0.5f - 0.020f, 0.0115f, th->pri, 125);
     hud_vbar(h, -COL_X - 0.012f, h->thr, th->acc);
     hud_vbar(h, -COL_X + 0.012f, h->brk, th->red);
 
@@ -294,24 +298,25 @@ static void hud_draw(hud_t *h) {
     float hp = g6_clampf(h->hp, 0.0f, 1.0f);
     uint32_t hcol = (hp > 0.5f) ? lerp_rgb(0xFFC83Cu, 0x2EE68Au, (hp - 0.5f) * 2.0f)
                                 : lerp_rgb(0xE8243Cu, 0xFFC83Cu, hp * 2.0f);
-    hud_quad(h, 0.012f, HP_Y, 0.360f, 0.0075f, 0.0f, C_WHITE, 30);
+    hud_quad(h, 0.0f, HP_Y, 0.360f, 0.0065f, C_WHITE, 26);
     float fw = 0.360f * hp;
-    if (fw > 0.001f) hud_quad(h, -0.168f + fw * 0.5f, HP_Y, fw, 0.0075f, 0.0f, hcol, 235);
+    if (fw > 0.001f) hud_quad(h, -0.180f + fw * 0.5f, HP_Y, fw, 0.0065f, hcol, 235);
 
-    /* ---- Status pills ---- */
-    hud_pill(h, -0.075f, "BRK", h->brk > 0.12f, th->red);
-    hud_pill(h,  0.000f, "HBK", h->hbk, th->mid);
-    hud_pill(h,  0.075f, "BST", h->bst, th->acc);
+    /* ---- Minimal tell-tale capsules: BRK / HBK / BST (3) ---- */
+    hud_pill(h, -0.068f, h->brk > 0.12f, th->red);
+    hud_pill(h,  0.000f, h->hbk,         th->mid);
+    hud_pill(h,  0.068f, h->bst,         th->acc);
 
-    /* ---- Session peak speed (right column) ---- */
-    char buf[12];
+    /* ---- Session peak speed (right column, compact 7-seg) ---- */
     uint32_t pk = (uint32_t)(h->peak * conv + 0.5f);
-    g6_u32_to_str(buf, (pk > 399u) ? 399u : pk);
-    hud_text(h, buf, COL_X, 0.004f, 0.014f, th->pri, 225, 0);
-
-    /* ---- Optional captions (budget permitting) ---- */
-    hud_text(h, "MAX", COL_X, -0.012f, 0.009f, C_WHITE, 120, 1);
-    hud_text(h, "HP", -0.183f, HP_Y - 0.005f, 0.010f, C_WHITE, 140, 1);
+    if (pk > 399u) pk = 399u;
+    uint32_t pnd = (pk >= 100u) ? 3u : ((pk >= 10u) ? 2u : 1u);
+    float pdx = COL_X + (float)(pnd - 1u) * 0.009f;
+    do {
+        hud_seg7(h, pk % 10u, pdx, 0.008f, 0.012f, 0.022f, 0.0036f, th->pri, 145);
+        pk /= 10u;
+        pdx -= 0.018f;
+    } while (pk != 0u);
 }
 
 /* ==================== Telemetry & gearbox simulation ==================== */
@@ -357,8 +362,6 @@ static void hud_sim(hud_t *h, gta6_handle_t vh, uint64_t vp, float dt, uint32_t 
             h->spd += (v - h->spd) * g6_clampf(h->acc_dt * 8.0f, 0.0f, 1.0f);
             g6_vec4_t fwd = g6_get_entity_forward_vec(api, vh);
             if (v > 0.6f) h->reverse = (ddx * fwd.x + ddy * fwd.y + ddz * fwd.z) < 0.0f;
-            float bearing = g6_rad2deg(g6_atan2f(fwd.x, fwd.y)); /* clockwise from +Y north */
-            h->compass = (uint32_t)((int)((bearing + 382.5f) / 45.0f)) & 7u;
             h->prev[0] = p.x; h->prev[1] = p.y; h->prev[2] = p.z;
             h->last_gf = gf;
             h->acc_dt = 0.0f;
@@ -411,17 +414,17 @@ static void hud_register(hud_t *h) {
     uint64_t base = h->api->eboot_base;
     if (h->sl_units < 0)
         h->sl_units = g6_settings_register_toggle(base, CHUD_TAG, "Car HUD Units",
-            "Speed units: OFF = MPH, ON = KM/H", 0, G6_EXT_FLAG_PLUGIN);
+            "Speed units: OFF = mph, ON = kmh", 0, G6_EXT_FLAG_PLUGIN);
     if (h->sl_theme < 0)
         h->sl_theme = g6_settings_register_int_slider(base, CHUD_TAG, "Car HUD Theme",
-            "0 Vice Neon, 1 Forza Clean, 2 Midnight Gold, 3 Matrix Emerald (R3+Left in car)",
-            0, 0, 3, 1, G6_EXT_FLAG_PLUGIN);
+            "0 OEM Rockstar, 1 Vice Neon, 2 Midnight Carbon, 3 Sunset Gold, 4 Matrix Emerald, 5 Stealth Minimal (R3+Left)",
+            0, 0, (int)(THEME_COUNT - 1u), 1, G6_EXT_FLAG_PLUGIN);
     if (h->sl_pos < 0)
         h->sl_pos = g6_settings_register_int_slider(base, CHUD_TAG, "Car HUD Position",
             "0 Bottom-Right, 1 Bottom-Center, 2 Top-Right", 0, 0, 2, 1, G6_EXT_FLAG_PLUGIN);
     if (h->sl_scale < 0)
         h->sl_scale = g6_settings_register_float_slider(base, CHUD_TAG, "Car HUD Scale",
-            "Cockpit HUD size (0.75x - 1.30x)", 1.0f, 0.75f, 1.30f, 0.05f, G6_EXT_FLAG_PLUGIN);
+            "Cockpit HUD size (0.75x - 1.30x)", 0.90f, 0.75f, 1.30f, 0.05f, G6_EXT_FLAG_PLUGIN);
 }
 
 static void hud_sync(hud_t *h) {
@@ -433,7 +436,7 @@ static void hud_sync(hud_t *h) {
     if (v >= 0 && seq != h->seq_units) { h->seq_units = seq; h->kmh = v ? 1 : 0; }
     if (h->sl_theme >= 0 && g6_settings_read_int(base, h->sl_theme, &iv, &seq) == 0 && seq != h->seq_theme) {
         h->seq_theme = seq;
-        if (iv >= 0 && iv <= 3) h->theme = iv;
+        if (iv >= 0 && (uint32_t)iv < THEME_COUNT) h->theme = iv;
     }
     if (h->sl_pos >= 0 && g6_settings_read_int(base, h->sl_pos, &iv, &seq) == 0 && seq != h->seq_pos) {
         h->seq_pos = seq;
@@ -450,13 +453,13 @@ static void hud_sync(hud_t *h) {
 static int hud_init(const gta6_api_t *api, void **ctx) {
     api->memset_fn(&g_hud, 0, sizeof(g_hud));
     g_hud.api   = api;
-    g_hud.scale = 1.0f;
+    g_hud.scale = 0.90f;
     g_hud.hp    = 1.0f;
     g_hud.rpm   = 0.12f;
     g_hud.sl_units = g_hud.sl_theme = g_hud.sl_pos = g_hud.sl_scale = -1;
     hud_register(&g_hud);
     *ctx = &g_hud;
-    api->log("[vice_car_hud] v1.0.0 ready (Settings->MOD OPTIONS, R3+Left cycles theme)");
+    api->log("[vice_car_hud] v2.0.0 ready (6 themes, Settings->MOD OPTIONS, R3+Left cycles)");
     return 0;
 }
 
@@ -487,9 +490,10 @@ static void hud_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
 
     uint32_t req = __atomic_load_n(&h->theme_req, __ATOMIC_ACQUIRE);
     if (req != h->theme_seen) {
-        h->theme = (int)(((uint32_t)h->theme + (req - h->theme_seen)) & 3u);
+        h->theme = (int)(((uint32_t)h->theme + (req - h->theme_seen)) % THEME_COUNT);
         h->theme_seen = req;
         api->play_sound_fe(G6_SND_MENU_NAV, "FRONTEND_MENU_SOUNDS");
+        gta6_toast_show(api, "CAR HUD THEME", THEME_NAMES[h->theme], 1.5f);
     }
 
     if (fr->paused) return; /* never draw over the pause menu */
@@ -515,7 +519,7 @@ static void hud_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
     /* 0.35 s fade; while fading out, the last cached telemetry is drawn (no entity access) */
     float step = dt / FADE_TIME;
     h->fade_k = g6_clampf(h->fade_k + (in_veh ? step : -step), 0.0f, 1.0f);
-    if (h->fade_k > 0.001f) hud_draw(h);
+    if (h->fade_k > 0.001f && g6_draw_guard_begin(api, &h->draw_guard, fr->game_frame)) hud_draw(h);
 }
 
 static void hud_unload(const gta6_api_t *api, void *ctx) {
@@ -531,9 +535,9 @@ static void hud_unload(const gta6_api_t *api, void *ctx) {
 
 G6MOD_DEFINE(
     .name        = "Vice Car HUD",
-    .version     = "1.0.0",
+    .version     = "2.0.0",
     .author      = "ML6",
-    .description = "Racing cockpit HUD: curved RPM tach, 7-seg speed, gear, THR/BRK, HP, compass, MAX. Themes: R3+Left in car.",
+    .description = "OEM & neon cockpit HUD: RPM arc, 7-seg speed, gear, T/B, HP, 6 themes (R3+Left in car).",
     .on_init     = hud_init,
     .on_pad      = hud_pad,
     .on_tick     = hud_tick,

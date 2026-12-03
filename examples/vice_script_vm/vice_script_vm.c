@@ -37,9 +37,10 @@ static g6s_mailbox_t g_mbox = {
     .magic = { G6S_MBOX_MAGIC0, G6S_MBOX_MAGIC1, G6S_MBOX_MAGIC2, G6S_MBOX_MAGIC3 }
 };
 
-static vm_slot_t g_slots[G6S_MAX_SCRIPTS];
-static char      g_hud_text[64];
-static uint32_t  g_hud_ticks;
+static vm_slot_t     g_slots[G6S_MAX_SCRIPTS];
+static char          g_hud_text[64];
+static uint32_t      g_hud_ticks;
+static g6_draw_guard_t g_draw_guard;
 
 static inline const char *vm_str(const vm_slot_t *s, uint8_t off4) {
     uint32_t off = (uint32_t)off4 << 2;
@@ -447,7 +448,7 @@ static int vm_init(const gta6_api_t *api, void **ctx) {
     /* CRITICAL: NEVER wipe g_mbox or g_slots here so Settings OFF->ON preserves loaded scripts! */
     *ctx = &g_mbox;
     g_hud_ticks = 0u;
-    api->log("[script_vm] ready (drop .g6s scripts in /data/gta6_mods/scripts/)");
+    api->log("[script_vm] v1.1.0 ready (drop .g6s scripts in /data/gta6_mods/scripts/)");
     return 0;
 }
 
@@ -483,7 +484,14 @@ static void vm_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
 
     if (g_hud_ticks > 0u) {
         g_hud_ticks--;
-        g6_draw_banner_micro(api, g_hud_text, 0.5f, 0.085f, 0.016f, 80, 235, 255, 235);
+        if (g6_draw_guard_begin(api, &g_draw_guard, fr->game_frame)) {
+            char clip[29];
+            uint32_t n = 0u;
+            while (g_hud_text[n] != '\0' && n < 28u) { clip[n] = g_hud_text[n]; n++; }
+            clip[n] = '\0';
+            int a = (g_hud_ticks < 15u) ? (int)((g_hud_ticks * 205u) / 15u) : 205;
+            g6_draw_banner_micro_ex(api, clip, 0.5f, 0.960f, 0.0135f, 242, 242, 238, a, (a * 56) / 205);
+        }
     }
 }
 
@@ -500,7 +508,7 @@ static void vm_unload(const gta6_api_t *api, void *ctx) {
 
 G6MOD_DEFINE(
     .name        = "Vice Script VM",
-    .version     = "1.0.0",
+    .version     = "1.1.0",
     .author      = "ML6",
     .description = "Runs no-compiler plain-text .g6s scripts dropped in /data/gta6_mods/scripts/ or pushed over LAN.",
     .on_init     = vm_init,

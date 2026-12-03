@@ -52,6 +52,7 @@ typedef struct {
     int               tg_filter;
     uint32_t          seq_speed;
     uint32_t          seq_filter;
+    g6_draw_guard_t   draw_guard;
     char              msg[96];
 } cinema_t;
 
@@ -71,7 +72,7 @@ static int on_init(const gta6_api_t *api, void **ctx) {
         "Show Matrix-style green tint & cinema bars during Bullet Time",
         1u, G6_EXT_FLAG_PLUGIN);
     *ctx = &g_cin;
-    api->log("[bullet_time_cinema] v1.1.0 ready (L3+R1 Matrix Bullet-Time, L3+L1 Weather, L3+Square Time)");
+    api->log("[bullet_time_cinema] v1.2.0 ready (L3+R1 Matrix Bullet-Time, L3+L1 Weather, L3+Square Time)");
     return 0;
 }
 
@@ -93,16 +94,19 @@ static void on_pad(const gta6_api_t *api, gta6_pad_t *pad, void *ctx) {
     }
 }
 
-static void draw_matrix_overlay(const gta6_api_t *api) {
-    /* Full-screen translucent Matrix green cinema filter wash */
-    g6_draw_rect(api, 0.5f, 0.5f, 1.0f, 1.0f, 12, 185, 58, 52);
-    /* Subtle darker emerald cinema letterbox bars + crisp neon-green accent trims */
-    g6_draw_rect(api, 0.5f, 0.030f, 1.0f, 0.060f, 4, 24, 8, 185);
-    g6_draw_rect(api, 0.5f, 0.970f, 1.0f, 0.060f, 4, 24, 8, 185);
-    g6_draw_rect(api, 0.5f, 0.061f, 1.0f, 0.0025f, 45, 255, 100, 190);
-    g6_draw_rect(api, 0.5f, 0.939f, 1.0f, 0.0025f, 45, 255, 100, 190);
-    /* Crisp neon-green micro-font HUD indicator */
-    g6_draw_banner_micro(api, "MATRIX BULLET TIME", 0.5f, 0.030f, 0.016f, 65, 255, 110, 235);
+static void draw_matrix_overlay(const gta6_api_t *api, const gta6_frame_t *fr, cinema_t *c) {
+    if (!g6_draw_guard_begin(api, &c->draw_guard, fr->game_frame)) return;
+    /* Soft translucent Matrix green cinema filter wash */
+    g6_draw_rect(api, 0.5f, 0.5f, 1.0f, 1.0f, 8, 140, 42, 28);
+    /* Slim dark-emerald cinema letterbox bars + hairline trims (below compass, off center HUD) */
+    g6_draw_rect(api, 0.5f, 0.018f, 1.0f, 0.036f, 1, 4, 2, 155);
+    g6_draw_rect(api, 0.5f, 0.982f, 1.0f, 0.036f, 1, 4, 2, 155);
+    g6_draw_rect(api, 0.5f, 0.0365f, 1.0f, 0.0014f, 45, 220, 90, 75);
+    g6_draw_rect(api, 0.5f, 0.9635f, 1.0f, 0.0014f, 45, 220, 90, 75);
+    /* Crisp DIN vector caption centered in the bottom bar */
+    uint32_t rem = 96u;
+    g6_draw_text_vec(api, "BULLET TIME", 0.5f, 0.976f, 0.0125f,
+                     g6_tx_rgba(210, 248, 220, 185), G6_TX_CENTER | G6_TX_SHADOW, &rem);
 }
 
 static void on_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
@@ -156,7 +160,7 @@ static void on_tick(const gta6_api_t *api, const gta6_frame_t *fr, void *ctx) {
     }
 
     if (c->bt_active && c->matrix_filter) {
-        draw_matrix_overlay(api);
+        draw_matrix_overlay(api, fr, c);
     }
 
     /* Cycle the 15 weather presets. */
@@ -195,7 +199,7 @@ static void on_unload(const gta6_api_t *api, void *ctx) {
 
 G6MOD_DEFINE(
     .name        = "Bullet Time Cinema",
-    .version     = "1.1.1",
+    .version     = "1.2.0",
     .author      = "ML6",
     .description = "Matrix green-filter slow-mo bullet time & weather/lighting cycler. Hold L3+R1, L3+L1 weather, L3+Square time.",
     .on_init     = on_init,

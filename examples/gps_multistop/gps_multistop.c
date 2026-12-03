@@ -1,17 +1,17 @@
 /* SPDX-License-Identifier: MIT
- * gps_multistop.c — Multi-Stop GPS Route Planner & Route HUD v2.0.0 (.g6mod).
+ * gps_multistop.c — Multi-Stop GPS Route Planner & Route HUD v2.1.0 (.g6mod).
  *
  * Features:
  *   - Instant pin acknowledgement while dropping pins on GTA VI's Pause Map:
- *       distinct SFX per event, DualSense pulse, on-map/top-center 2D feedback pill,
+ *       distinct SFX per event, DualSense pulse, bottom-center 2D pin toast,
  *       PC log trace, un-pin last stop gesture, and a deferred summary toast on unpause.
  *   - 2D horizontal arrival detection (+ optional Z sanity gate on Add Current Position)
  *     plus armed hysteresis & 2s debounce so multi-level garages/bridges & clustered stops never stall.
- *   - Sleek top-center 2D GPS Route HUD strip (0.500, 0.112 — <= 100 quads/frame):
- *       active stop, live distance, 8-way compass bearing, step-progress dots & total remaining.
+ *   - Whisper-quiet corner GPS Route line (DIN vector text, auto-dim after 3s):
+ *       active distance, 8-way bearing & stop index (0.3 mi  NE  1/5).
  *   - 12-item Route Planner Menu (R3 + D-Pad Down):
- *       Live summary, Auto-Chain, Loop, Route HUD, Units, Add Here, Prev/Next Stop,
- *       Optimize Order (Nearest-Neighbor + 2-opt), Reverse Remaining, Undo, Clear All.
+ *       Live summary, Auto-Chain, Loop, HUD Pos (BOT-RIGHT / BOT-LEFT / TOP-RIGHT / OFF),
+ *       Units, Add Here, Prev/Next Stop, Optimize Order (NN+2-opt), Reverse, Undo, Clear All.
  *   - 3 Pause -> Settings -> MOD OPTIONS controls ('GPSR'):
  *       GPS Auto-Chain, GPS Route HUD, GPS Arrive Radius (20-80m).
  */
@@ -22,7 +22,6 @@
 #define DEDUPE_DIST2       (DEDUPE_DIST_M * DEDUPE_DIST_M)
 #define ARM_HYST_M         15.0f
 #define ARRIVE_DEBOUNCE_MS 2000u
-#define GPS_HUD_Y          0.112f
 #define GPS_TAG            G6_TAG4('G', 'P', 'S', 'R')
 
 #define GPS_SF_ZVALID      (1u << 0)
@@ -66,7 +65,7 @@ typedef struct {
     g6_menu_t         menu;
     gps_stop_t        stops[MAX_STOPS];
     uint8_t           count, cur_idx, route_active, armed;
-    uint8_t           chain_on, loop_on, hud_on, units_km;
+    uint8_t           chain_on, loop_on, hud_pos, units_km;
     uint8_t           in_session, session_dirty, pushed_in_session, baseline_pending;
     uint8_t           seen_valid, toast_pending, yielded, added_in_session;
     float             seen_x, seen_y;
@@ -78,10 +77,12 @@ typedef struct {
     uint32_t          toast_frame;
     uint32_t          wp_check_frame;
     uint32_t          hud_frame;
+    uint32_t          hud_wake_ms;
+    uint32_t          last_hud_key;
     gps_banner_t      banner;
     gps_opts_t        opt;
-    char              hud_row1[20];
-    char              hud_row2[16];
+    g6_draw_guard_t   draw_guard;
+    char              hud_row1[24];
     char              sum_str[24];
     char              msg[128];
 } gps_state_t;
@@ -157,7 +158,7 @@ static __attribute__((noinline)) char *gps_fmt_dist(char *p, char *end, float me
         float small = units_km ? meters : (meters * 3.28084f);
         gps_u32(num, (uint32_t)(small + 0.5f));
         p = gps_app(p, end, num);
-        return gps_app(p, end, units_km ? "M" : "FT");
+        return gps_app(p, end, units_km ? "m" : "ft");
     }
     float big = meters * (units_km ? 0.001f : 0.000621371f);
     if (big < 10.0f) {
@@ -169,7 +170,7 @@ static __attribute__((noinline)) char *gps_fmt_dist(char *p, char *end, float me
         gps_u32(num, (uint32_t)(big + 0.5f));
         p = gps_app(p, end, num);
     }
-    return gps_app(p, end, units_km ? "KM" : "MI");
+    return gps_app(p, end, units_km ? "km" : "mi");
 }
 
 static void gps_blips_sync(gps_state_t *g) {
@@ -230,41 +231,37 @@ typedef struct {
 static __attribute__((noinline)) void gps_event(gps_state_t *g, uint32_t script_frame, uint8_t kind) {
     static const gps_ev_cfg_t CFG[8] = {
         { 0xFFFFFFFFu, 0u,                    0u,   0u,   0u }, /* 0 unused */
-        { 0x3CDCFFF0u, G6_SND_MENU_ENTER,     70u, 120u,  0u }, /* EV_ADDED */
-        { 0xFFAF3CF0u, G6_SND_MENU_CLOSE,     0u,   0u,   0u }, /* EV_DUP */
-        { 0xFF5050F0u, G6_SND_MENU_CLOSE,     0u,   0u,   0u }, /* EV_FULL */
-        { 0xC8C8D2F0u, G6_SND_SNAP,           40u,  80u,  0u }, /* EV_REMOVED */
-        { 0x46FF8CF0u, G6_SND_MAP_EXPAND_EXIT,180u,180u,  1u }, /* EV_ARRIVED */
-        { 0x46FF8CF0u, G6_SND_MAP_EXPAND_EXIT,300u,220u,  1u }, /* EV_DONE */
-        { 0xC8C8D2F0u, G6_SND_MENU_CLOSE,     0u,   0u,   0u }, /* EV_YIELD */
+        { 0x2EC8C8FFu, G6_SND_MENU_ENTER,     70u, 120u,  0u }, /* EV_ADDED */
+        { 0xFFB450FFu, G6_SND_MENU_CLOSE,     0u,   0u,   0u }, /* EV_DUP */
+        { 0xFF5555FFu, G6_SND_MENU_CLOSE,     0u,   0u,   0u }, /* EV_FULL */
+        { 0x8C96A0FFu, G6_SND_SNAP,           40u,  80u,  0u }, /* EV_REMOVED */
+        { 0x46FF8CFFu, G6_SND_MAP_EXPAND_EXIT,180u,180u,  1u }, /* EV_ARRIVED */
+        { 0x46FF8CFFu, G6_SND_MAP_EXPAND_EXIT,300u,220u,  1u }, /* EV_DONE */
+        { 0x9AA4B0FFu, G6_SND_MENU_CLOSE,     0u,   0u,   0u }, /* EV_YIELD */
     };
     if (kind == 0u || kind > EV_YIELD) return;
     const gps_ev_cfg_t *c = &CFG[kind];
     const gta6_api_t *api = g->api;
 
     static const char *const PREFIX[8] = {
-        "", "+STOP ", "TOO CLOSE ", "ROUTE FULL 8/8",
-        "-STOP ", "ARRIVED ", "ROUTE DONE", "GPS PAUSED"
+        "", "STOP ", "TOO CLOSE", "ROUTE FULL",
+        "REMOVED ", "ARRIVED ", "ROUTE DONE", "GPS PAUSED"
     };
     char *p = g->banner.text;
     char *end = g->banner.text + sizeof(g->banner.text) - 1u;
     p = gps_app(p, end, PREFIX[kind]);
-    if (kind == EV_ADDED || kind == EV_DUP) {
+    if (kind == EV_ADDED) {
         p = gps_frac(p, end, g->count, MAX_STOPS);
-        if (kind == EV_ADDED && g->last_leg_m > 1.0f && p < end) {
-            *p++ = ' ';
-            p = gps_fmt_dist(p, end, g->last_leg_m, g->units_km);
-        }
     } else if (kind == EV_REMOVED) {
         p = gps_u32(p, (uint32_t)g->count + 1u);
-        p = gps_app(p, end, " GONE");
     } else if (kind == EV_ARRIVED) {
         p = gps_frac(p, end, g->cur_idx, g->count);
     }
     *p = '\0';
 
     g->banner.rgba = c->rgba;
-    g->banner.until_frame = script_frame + 90u;
+    g->banner.until_frame = script_frame + 72u;
+    g->last_hud_key = 0xFFFFFFFFu;
 
     api->play_sound_fe(c->snd_hash,
                        c->use_map_snd ? "HUD_Map_Expand_Reveal_Sounds" : "FRONTEND_MENU_SOUNDS");
@@ -417,53 +414,14 @@ static __attribute__((noinline)) void gps_optimize(gps_state_t *g, float px, flo
 
 static __attribute__((noinline)) void gps_rect(const gta6_api_t *api,
                                                float x, float y, float w, float h,
-                                               uint32_t rgba, uint32_t *q_left) {
-    if (!q_left || *q_left == 0u) return;
-    (*q_left)--;
-    g6_draw_rect(api, x, y, w, h,
-                 (int)((rgba >> 24) & 0xFFu), (int)((rgba >> 16) & 0xFFu),
-                 (int)((rgba >> 8) & 0xFFu), (int)(rgba & 0xFFu));
-}
-
-static __attribute__((noinline)) void gps_text(const gta6_api_t *api, const char *s,
-                                               float x, float y, float ch_h,
-                                               uint32_t rgba, uint32_t *q_left) {
-    if (!q_left || !s) return;
-    float row_h = ch_h * 0.2f;
-    float cw    = row_h * 0.5625f;
-    float adv   = cw * 4.0f;
-#pragma clang loop unroll(disable)
-    for (uint32_t i = 0u; s[i] != '\0' && i < 32u && *q_left > 0u; ++i, x += adv) {
-        uint16_t mask = (s[i] == ' ') ? 0u : g6_draw_micro_mask(s[i]);
-        if (mask == 0u) continue;
-        float py = y + 0.5f * row_h;
-#pragma clang loop unroll(disable)
-        for (uint32_t row = 0u; row < 5u; ++row, py += row_h) {
-            uint32_t col = 0u;
-            while (col < 3u) {
-                if (!((mask >> (row * 3u + col)) & 1u)) { col++; continue; }
-                uint32_t c0 = col;
-                while (col < 3u && ((mask >> (row * 3u + col)) & 1u)) col++;
-                gps_rect(api, x + (float)(col + c0) * (0.5f * cw), py,
-                         (float)(col - c0) * cw, row_h, rgba, q_left);
-            }
-        }
-    }
-}
-
-static __attribute__((noinline)) float gps_str_w(const char *s, float ch_h) {
-    uint32_t n = 0u;
-    while (s[n] != '\0') n++;
-    if (n == 0u) return 0.0f;
-    float cw = ch_h * 0.2f * 0.5625f;
-    return (float)n * (cw * 4.0f) - cw;
+                                               uint32_t rgba) {
+    g6_tx_quad(api, x, y, w, h, 0.0f, rgba);
 }
 
 static __attribute__((noinline)) void gps_draw_hud(gps_state_t *g, const gta6_frame_t *fr, int map_open) {
     const gta6_api_t *api = g->api;
-    uint32_t q_left = 100u;
     int has_banner = ((int32_t)(g->banner.until_frame - fr->script_frame) > 0) && (g->banner.text[0] != '\0');
-    int show_strip = (!map_open && g->hud_on && g->route_active && g->count > 0u);
+    int show_strip = (!map_open && g->hud_pos < 3u && g->route_active && g->count > 0u);
     if (!has_banner && !show_strip) return;
 
     if (show_strip && fr->script_frame >= g->hud_frame) {
@@ -475,55 +433,71 @@ static __attribute__((noinline)) void gps_draw_hud(gps_state_t *g, const gta6_fr
             const gps_stop_t *s = &g->stops[g->cur_idx];
             float sdm = gps_d(s->x, s->y, pos.x, pos.y);
             uint32_t sector = gps_bearing_sector(s->x - pos.x, s->y - pos.y);
+            uint32_t key = ((uint32_t)g->cur_idx << 24) | (sector << 16) | ((uint32_t)(sdm * 0.04f) & 0xFFFFu);
+            if (key != g->last_hud_key) {
+                g->last_hud_key = key;
+                g->hud_wake_ms = fr->game_time_ms;
+            }
 
             char *p = g->hud_row1, *e = g->hud_row1 + sizeof(g->hud_row1) - 1u;
-            p = gps_frac(p, e, (uint32_t)g->cur_idx + 1u, g->count);
-            *p++ = ' ';
             p = gps_fmt_dist(p, e, sdm, g->units_km);
-            *p++ = ' ';
+            p = gps_app(p, e, "  ");
             p = gps_app(p, e, CARD[sector]);
-            *p = '\0';
-
-            p = g->hud_row2;
-            e = g->hud_row2 + sizeof(g->hud_row2) - 1u;
-            p = gps_app(p, e, "ALL ");
-            p = gps_fmt_dist(p, e, sdm + g->legs_after_cur, g->units_km);
+            p = gps_app(p, e, "  ");
+            p = gps_frac(p, e, (uint32_t)g->cur_idx + 1u, g->count);
             *p = '\0';
         }
     }
 
-    int use_b = has_banner || !show_strip;
-    const char *r1 = use_b ? g->banner.text : g->hud_row1;
-    uint32_t col   = use_b ? g->banner.rgba : 0x00F0FFF5u;
+    if (!g6_draw_guard_begin(api, &g->draw_guard, fr->game_frame)) return;
 
-    float w1 = gps_str_w(r1, 0.0145f);
-    float bw = show_strip ? 0.178f : (w1 + 0.024f);
-    float bh = show_strip ? 0.048f : 0.030f;
-    float ty = show_strip ? (GPS_HUD_Y - 0.0175f) : (GPS_HUD_Y - 0.0065f);
+    const float ch = 0.0135f;
+    const char *txt = (has_banner || !show_strip) ? g->banner.text : g->hud_row1;
+    if (txt[0] == '\0') return;
+    uint32_t dot_rgba = has_banner ? g->banner.rgba : 0x2EC8C8FFu;
+    float tw = g6_text_vec_width(txt, ch);
+    uint32_t q_left = 96u, align;
+    float y, tx, pcx, dx, pw, ph;
+    int alpha, pa;
 
-    gps_rect(api, 0.500f, GPS_HUD_Y, bw, bh, map_open ? 0x0A0C16D7u : 0x0A0C16C6u, &q_left);
-    gps_rect(api, 0.500f, GPS_HUD_Y - bh * 0.5f + 0.0014f, bw, 0.0028f, col, &q_left);
-    gps_text(api, r1, 0.500f - w1 * 0.5f, ty, 0.0145f, col | 0x05u, &q_left);
-
-    if (!show_strip) return;
-
-    /* Row 2 left: step progress dots (<= 8) + loop tick */
-    static const uint32_t DOT[3] = { 0x6E78877Du, 0xB9D2EBB4u, 0x00F0FFFAu };
-    static const float DW[3]     = { 0.0038f, 0.0038f, 0.0052f };
-    static const float DH[3]     = { 0.0065f, 0.0065f, 0.0092f };
-    float dx = 0.422f;
-#pragma clang loop unroll(disable)
-    for (uint32_t i = 0u; i < g->count && i < MAX_STOPS; ++i) {
-        int kind = (i == g->cur_idx) ? 2 : ((i < g->cur_idx) ? 0 : 1);
-        gps_rect(api, dx, GPS_HUD_Y + 0.0115f, DW[kind], DH[kind], DOT[kind], &q_left);
-        dx += 0.0082f;
+    if (map_open) {
+        uint32_t rem_f = g->banner.until_frame - fr->script_frame;
+        alpha = (rem_f < 15u) ? (int)((rem_f * 220u) / 15u) : 220;
+        if (alpha <= 0) return;
+        pa    = (alpha * 96) / 220;
+        y     = 0.905f - ch * 0.5f;
+        tx    = 0.503f;
+        pcx   = 0.500f;
+        dx    = 0.500f - tw * 0.5f - 0.005f;
+        pw    = tw + 0.022f;
+        ph    = 0.025f;
+        align = G6_TX_CENTER;
+    } else {
+        alpha = 215;
+        if (has_banner) {
+            g->hud_wake_ms = fr->game_time_ms;
+        } else {
+            uint32_t age = fr->game_time_ms - g->hud_wake_ms;
+            if (age >= 3400u) alpha = 96;
+            else if (age > 3000u) alpha = 215 - (int)(((age - 3000u) * 119u) / 400u);
+        }
+        pa = (alpha * 56) / 215;
+        int left = (g->hud_pos == 1u);
+        float x  = left ? 0.038f : 0.962f;
+        y     = (g->hud_pos == 2u) ? 0.088f : 0.955f;
+        tx    = left ? (x + 0.007f) : x;
+        pcx   = left ? (tx + tw * 0.5f - 0.0035f) : (tx - tw * 0.5f - 0.0035f);
+        dx    = left ? x : (tx - tw - 0.007f);
+        pw    = tw + 0.017f;
+        ph    = 0.022f;
+        align = left ? G6_TX_LEFT : G6_TX_RIGHT;
     }
-    if (g->loop_on) {
-        gps_rect(api, dx + 0.002f, GPS_HUD_Y + 0.0115f, 0.0022f, 0.0085f, 0xFF50B9DCu, &q_left);
-    }
 
-    float w2 = gps_str_w(g->hud_row2, 0.0110f);
-    gps_text(api, g->hud_row2, 0.580f - w2, GPS_HUD_Y + 0.0065f, 0.0110f, 0xD2E1F5DCu, &q_left);
+    gps_rect(api, pcx, y + ch * 0.5f, pw, ph, (uint32_t)pa);
+    gps_rect(api, dx,  y + ch * 0.5f, 2.5f / 1920.0f, 4.0f / 1080.0f,
+             (dot_rgba & 0xFFFFFF00u) | (uint32_t)alpha);
+    g6_draw_text_vec(api, txt, tx, y, ch, g6_tx_rgba(0xF2, 0xF2, 0xEE, alpha),
+                     align | G6_TX_SHADOW, &q_left);
 }
 
 /* ==================== Menu & MOD OPTIONS Integration ==================== */
@@ -532,14 +506,14 @@ static __attribute__((noinline)) void gps_opts_register(gps_state_t *g) {
     static const char *const L[3] = { "GPS Auto-Chain", "GPS Route HUD", "GPS Arrive Radius" };
     static const char *const D[3] = {
         "Map pins become route stops (planner: R3 + D-Pad Down)",
-        "Top strip: next stop, distance, bearing, progress dots",
+        "Corner line: next stop distance, bearing, progress",
         "Meters from a stop that counts as arrived (2D, 20-80m)"
     };
     uint64_t b = g->api->eboot_base;
     if (g->opt.h[0] < 0)
         g->opt.h[0] = g6_settings_register_toggle(b, GPS_TAG, L[0], D[0], g->chain_on, G6_EXT_FLAG_PLUGIN);
     if (g->opt.h[1] < 0)
-        g->opt.h[1] = g6_settings_register_toggle(b, GPS_TAG, L[1], D[1], g->hud_on, G6_EXT_FLAG_PLUGIN);
+        g->opt.h[1] = g6_settings_register_toggle(b, GPS_TAG, L[1], D[1], g->hud_pos < 3u, G6_EXT_FLAG_PLUGIN);
     if (g->opt.h[2] < 0)
         g->opt.h[2] = g6_settings_register_int_slider(b, GPS_TAG, L[2], D[2],
                                                       (int32_t)g->arrive_m, 20, 80, 5, G6_EXT_FLAG_PLUGIN);
@@ -554,7 +528,7 @@ static __attribute__((noinline)) void gps_opts_poll(gps_state_t *g) {
         if (g6_settings_read_int(b, g->opt.h[i], &iv, &seq) != 0 || seq == g->opt.seq[i]) continue;
         g->opt.seq[i] = seq;
         if (i == 0u) g->chain_on = (uint8_t)(iv != 0);
-        else if (i == 1u) g->hud_on = (uint8_t)(iv != 0);
+        else if (i == 1u) g->hud_pos = iv ? ((g->hud_pos < 3u) ? g->hud_pos : 0u) : 3u;
         else g->arrive_m = (uint32_t)((iv < 20) ? 20 : (iv > 80) ? 80 : iv);
     }
 }
@@ -573,8 +547,11 @@ static const char *get_sum_val(void *u) {
 }
 static const char *get_chain_val(void *u) { return ((gps_state_t *)u)->chain_on ? "ON" : "OFF"; }
 static const char *get_loop_val(void *u)  { return ((gps_state_t *)u)->loop_on  ? "ON" : "OFF"; }
-static const char *get_hud_val(void *u)   { return ((gps_state_t *)u)->hud_on   ? "ON" : "OFF"; }
-static const char *get_units_val(void *u) { return ((gps_state_t *)u)->units_km ? "KM" : "MILES"; }
+static const char *get_hud_val(void *u) {
+    static const char *const POS[4] = { "BOT-RIGHT", "BOT-LEFT", "TOP-RIGHT", "OFF" };
+    return POS[((gps_state_t *)u)->hud_pos & 3u];
+}
+static const char *get_units_val(void *u) { return ((gps_state_t *)u)->units_km ? "km" : "mi"; }
 
 static __attribute__((noinline)) void gps_toggle_opt(gps_state_t *g, uint32_t idx, uint8_t *flag) {
     *flag ^= 1u;
@@ -589,7 +566,13 @@ static void exec_resume_route(int dir, void *u) {
 }
 static void exec_toggle_chain(int dir, void *u) { (void)dir; gps_state_t *g = (gps_state_t *)u; gps_toggle_opt(g, 0u, &g->chain_on); }
 static void exec_toggle_loop(int dir, void *u)  { (void)dir; ((gps_state_t *)u)->loop_on  ^= 1u; }
-static void exec_toggle_hud(int dir, void *u)   { (void)dir; gps_state_t *g = (gps_state_t *)u; gps_toggle_opt(g, 1u, &g->hud_on); }
+static void exec_toggle_hud(int dir, void *u) {
+    gps_state_t *g = (gps_state_t *)u;
+    g->hud_pos = (uint8_t)(((uint32_t)g->hud_pos + ((dir < 0) ? 3u : 1u)) & 3u);
+    int on = (g->hud_pos < 3u);
+    g6_settings_set_toggle(g->api->eboot_base, g->opt.h[1], on,
+                           on ? G6_EXT_APPLIED_ON : G6_EXT_APPLIED_OFF);
+}
 static void exec_toggle_units(int dir, void *u) {
     (void)dir;
     gps_state_t *g = (gps_state_t *)u;
@@ -686,7 +669,7 @@ static const g6_menu_item_t ITEMS[] = {
     { "Route: ",                  get_sum_val,   exec_resume_route },
     { "Map Auto-Chain: ",         get_chain_val, exec_toggle_chain },
     { "Loop Route: ",             get_loop_val,  exec_toggle_loop  },
-    { "GPS Route HUD: ",          get_hud_val,   exec_toggle_hud   },
+    { "GPS HUD Pos: ",            get_hud_val,   exec_toggle_hud   },
     { "Units: ",                  get_units_val, exec_toggle_units },
     { "Add Current Position",     NULL,          exec_add_here     },
     { "< Previous Stop",          NULL,          exec_prev_stop    },
@@ -701,7 +684,7 @@ static int on_init(const gta6_api_t *api, void **ctx) {
     api->memset_fn(&g_gps, 0, sizeof(g_gps));
     g_gps.api       = api;
     g_gps.chain_on  = 1u;
-    g_gps.hud_on    = 1u;
+    g_gps.hud_pos   = 0u;
     g_gps.arrive_m  = 35u;
     g_gps.opt.h[0] = g_gps.opt.h[1] = g_gps.opt.h[2] = -1;
     gps_opts_register(&g_gps);
@@ -711,7 +694,7 @@ static int on_init(const gta6_api_t *api, void **ctx) {
                  ITEMS, (uint32_t)(sizeof(ITEMS) / sizeof(ITEMS[0])),
                  G6_BTN_R3, G6_BTN_DOWN, &g_gps);
     *ctx = &g_gps;
-    api->log("[gps_multistop] v2.0.0 ready (Pause Map pins -> Route HUD + R3+Down Planner)");
+    api->log("[gps_multistop] v2.1.0 ready (Pause Map pins -> Corner HUD + R3+Down Planner)");
     return 0;
 }
 
@@ -869,9 +852,9 @@ static void on_unload(const gta6_api_t *api, void *ctx) {
 
 G6MOD_DEFINE(
     .name        = "gps_multistop",
-    .version     = "2.0.0",
+    .version     = "2.1.0",
     .author      = "ClumsyPandal1",
-    .description = "Multi-stop GPS route planner + top HUD strip, pin notifications, NN+2-opt optimizer & MOD OPTIONS! Menu: R3+Down.",
+    .description = "Multi-stop GPS route planner + quiet corner HUD, pin toasts, NN+2-opt optimizer & MOD OPTIONS! Menu: R3+Down.",
     .on_init     = on_init,
     .on_pad      = on_pad,
     .on_tick     = on_tick,
