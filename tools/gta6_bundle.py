@@ -228,7 +228,7 @@ WHAT IS INSIDE THIS ZIP
                    * gravity_gun.g6mod        (v1.7.0)  Half-Life 2 Gravity Gun
                    * vice_car_hud.g6mod       (v2.1.0)  Racing Cockpit HUD (6 themes, OEM default)
                    * vehicle_spawner.g6mod    (v2.1.0)  56-Vehicle Spawner & Garage
-                   * no_crash_slowmo.g6mod    (v2.0.0)  Removes Crash / Hitch Auto Slow-Mo
+                   * no_crash_slowmo.g6mod    (v2.1.0)  Removes Crash / Hitch Auto Slow-Mo (preserves Focus)
                    * bullet_time_cinema.g6mod (v1.2.0)  Matrix Bullet Time & Weather/Clock
                    * rewind_vice.g6mod        (v2.2.0)  8-Second Forza Rewind
                    * gps_multistop.g6mod      (v2.1.0)  Multi-Stop GPS Route Planner

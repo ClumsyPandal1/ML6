@@ -204,12 +204,14 @@
 #define G6_WANTED_STARS_RVA             0x0CB25DE4u /* int32_t current wanted stars (0..6) */
 #define G6_TIMESCALE_EFF_RVA            0x0ABAB478u /* float effective time scale */
 #define G6_TIMESCALE_CAM_RVA            0x0ABAB480u /* float layer 0: camDirector crash/stunt cam slow-mo */
-#define G6_TIMESCALE_SCR_RVA            0x0ABAB484u /* float layer 1: script time scale layer */
+#define G6_TIMESCALE_SCR_RVA            0x0ABAB484u /* float layer 1: script time scale layer (SET_TIME_SCALE / Bullet Time) */
 #define G6_TIMESCALE_WHEEL_RVA          0x0ABAB488u /* float layer 2: weapon/radio wheel 0.10x slow-mo */
-#define G6_TIMESCALE_CRASH_RVA          0x0ABAB48Cu /* float layer 3: vehicle crash / impact / ragdoll slow-mo */
-#define G6_TIMESCALE_DEATH_RVA          0x0ABAB490u /* float layer 4: alive-player impact/reaction slow-mo (0x03C4D247 resets to 1.0f on death) */
-#define G6_TIMESCALE_EVENT_RVA          0x0ABAB494u /* float layer 5: combat / special event slow-mo */
-#define G6_TIMESCALE_HITCH_RVA          0x0ABAB498u /* float layer 6: fast-driving / crash streaming spike 0.20x auto-slow-mo */
+#define G6_TIMESCALE_ABILITY_RVA        0x0ABAB48Cu /* float layer 3: CPlayerSpecialAbilityComponent (Focus / Special Ability slots 0 & 1) */
+#define G6_TIMESCALE_FOCUS_RVA          0x0ABAB490u /* float layer 4: CPlayerInfo+0x5f0 Focus / Scan ability slow-mo */
+#define G6_TIMESCALE_CRASH_RVA          G6_TIMESCALE_ABILITY_RVA /* legacy alias for layer 3 (0x0ABAB48C) */
+#define G6_TIMESCALE_DEATH_RVA          G6_TIMESCALE_FOCUS_RVA   /* legacy alias for layer 4 (0x0ABAB490) */
+#define G6_TIMESCALE_EVENT_RVA          0x0ABAB494u /* float layer 5: stunt jump / timed event slow-mo ([0x0C31E808]) */
+#define G6_TIMESCALE_HITCH_RVA          0x0ABAB498u /* float layer 6: crash / impact / anim-clip 0.20x auto-slow-mo */
 #define G6_TIMESCALE_MAX_MODE_RVA       0x0E7586B8u /* int32_t: 0 = min(layers), !=0 = max(layers) */
 #define G6_WEATHER_COUNT_RVA            0x0D796A00u /* uint32_t CWeather::ms_NumWeatherTypes */
 #define G6_WEATHER_TYPES_RVA            0x0D796A38u /* void* CWeather::ms_WeatherTypes (stride 0x38) */

@@ -19,7 +19,7 @@ ML6-v0.1-alpha/
 │   ├── gravity_gun.g6mod          # v1.7.0 — Half-Life 2 Gravity Gun
 │   ├── vice_car_hud.g6mod         # v2.1.0 — Racing Cockpit HUD (6 themes, OEM Rockstar default)
 │   ├── vehicle_spawner.g6mod      # v2.1.0 — 56-Vehicle Categorized Spawner
-│   ├── no_crash_slowmo.g6mod      # v2.0.0 — Race-free Crash/Hitch Auto Slow-Mo Removal
+│   ├── no_crash_slowmo.g6mod      # v2.1.0 — Race-free Crash/Hitch Auto Slow-Mo Removal (keeps Focus)
 │   ├── bullet_time_cinema.g6mod   # v1.2.0 — Matrix Bullet Time + Weather/Clock Cycler
 │   ├── rewind_vice.g6mod          # v2.2.0 — 8-Second Forza Rewind
 │   └── gps_multistop.g6mod        # v2.1.0 — Multi-Stop Map GPS Route Planner
@@ -37,7 +37,7 @@ ML6-v0.1-alpha/
 | **Gravity Gun** (`v1.7.0`) | `L1` Weapon Wheel (`L1 + L3`), hold **L2** + **R1** Grab, D-Pad Up/Down Push/Pull, **R2** Launch, **Circle** Drop |
 | **Vice Car HUD** (`v2.1.0`) | Automatic in car (`R3 + R1` cycles 6 themes live; Units/Position/Scale in `MOD OPTIONS`) |
 | **Vehicle Spawner** (`v2.1.0`) | **R3 + D-Pad Right** menu (56 cars, Fix/Heal, Nitro, Engine) |
-| **No Crash Slow-Mo** (`v2.0.0`) | Automatic once enabled (+ optional `Real-Time Weapon Wheel` in `MOD OPTIONS`) |
+| **No Crash Slow-Mo** (`v2.1.0`) | Automatic once enabled (+ optional `Real-Time Weapon Wheel` in `MOD OPTIONS`; preserves Focus) |
 | **Bullet Time Cinema** (`v1.2.0`) | Hold **L3 + R1** Matrix slow-mo, **L3 + L1** weather, **L3 + Square** time preset |
 | **Rewind Vice** (`v2.2.0`) | Hold **R3 + D-Pad Left** on foot or driving (8s 2x rewind) |
 | **GPS Multi-Stop** (`v2.1.0`) | Drop pins on Pause Map (up to 8 stops); **R3 + D-Pad Down** Route Planner |
@@ -99,7 +99,7 @@ ML6-v0.1-alpha/
 | Implemented or host-checked, **experimental or not yet live-tested on PS5** | Notes |
 |---|---|
 | **Multi-meshlet custom 3D `.obj → .g6mesh` rendering (`mesh_importer.g6mod`)** | **Experimental / Known Issue:** verbatim stock clones and 1-meshlet swaps are crash-free, and the split-X 64-bit vertex bit-packing is live-verified, but multi-meshlet custom `.g6mesh` swaps currently trigger an RDNA2 GPU wavefront hang on render (external shader/BVH invariants under active investigation) |
-| **Hub v7 `MOD OPTIONS` 2nd tab + Showcase HUD, Race-Free Slow-Mo & R3/R1 Keybind Overhaul (`vice_car_hud` v2.1.0 w/ 6 themes, `no_crash_slowmo` v2.0.0, `gps_multistop` v2.1.0 corner HUD, `vice_tuner` v2.3.0, `rewind_vice` v2.2.0, `bullet_time_cinema` v1.2.0, `gravity_gun` v1.7.0, `money_spread_lite` v2.2.0, `vehicle_spawner` v2.1.0, `npc_crowd_control` v2.1.0, `vice_devtools` v1.2.0, `vice_script_vm` v1.1.0, `vice_playground` v1.1.0, `dev_hud_inspector` v1.1.0)** | Built, XOM-audited, host-tested (including DIN vector font, draw-guard & `MAX_MODE` slow-mo verification), and ready across all 16 slots |
+| **Hub v7 `MOD OPTIONS` 2nd tab + Showcase HUD, Race-Free Slow-Mo & R3/R1 Keybind Overhaul (`vice_car_hud` v2.1.0 w/ 6 themes, `no_crash_slowmo` v2.1.0, `gps_multistop` v2.1.0 corner HUD, `vice_tuner` v2.3.0, `rewind_vice` v2.2.0, `bullet_time_cinema` v1.2.0, `gravity_gun` v1.7.0, `money_spread_lite` v2.2.0, `vehicle_spawner` v2.1.0, `npc_crowd_control` v2.1.0, `vice_devtools` v1.2.0, `vice_script_vm` v1.1.0, `vice_playground` v1.1.0, `dev_hud_inspector` v1.1.0)** | Built, XOM-audited, host-tested (including DIN vector font, draw-guard & `MAX_MODE` slow-mo verification), and ready across all 16 slots |
 | **`vice_script_vm` `.g6s` hotkeys & Fiber Mission (`fiber.h`) gameplay** | Host-tested (including live Linux x86-64 fiber & `.g6s` VM execution), interactive gameplay effects pending console confirmation |
 | **`config.ini` persistence across full game relaunch** | Written automatically on Settings toggle by daemon; cross-relaunch restore pending test |
 | `gta6_modloader.elf`: one-shot `/data` and USB loading | |
@@ -169,7 +169,7 @@ None of these has had its gameplay confirmed on a PS5, except where the status t
 | [`vice_tuner`](examples/vice_tuner/) | 9,950 / 3,784 B | `Settings → MOD OPTIONS`, R1 + D-pad Right, hold `L3` Nitro | **Deep Live Vehicle Tuner & Garage v2.3.0:** 5 instant Presets (`Stock`, `Hypercar`, `Drift Spec`, `Monster Ram`, `Lowrider CoM`), `CHandlingData` + dt-normalized Havok turbo/brakes/downforce/drift & debounced L3 Nitro (`R2`-safe) w/ bottom pulsing hairline, despawn-safe stock restore & toggleable bottom-center HUD |
 | [`gravity_gun`](examples/gravity_gun/) | 15,018 / 3,648 B | L1 Wheel or L1 + L3; **hold L2** + R1 Grab, D-pad Up/Down Push/Pull, R2 Launch/Punt, Circle/release L2 Drop, L1+Left Prop, L1+Right Bind/Restore; `Settings → MOD OPTIONS` | **Half-Life 2 / GTA V Gravity Gun v1.7.0:** live-verified L1 Weapon Wheel auto-give (`0x03914BF0`) + all-9-group Weapon Wheel rename (`g6_weapon_rename_wheel_ex`), thin reticle + below-center `R1 GRAB` / `R2 LAUNCH` DIN caption, levitation/punt physics & 5 live `MOD OPTIONS` controls |
 | [`vice_car_hud`](examples/vice_car_hud/) | 9,847 / 2,200 B | `R3 + R1` in car (cycle theme); `Settings → MOD OPTIONS` | **Vice Car HUD v2.1.0:** racing digital tachometer (aspect-exact radians) & 7-seg speed (`mph`/`kmh`), gear `R/N/1..6`, `T/B` bars, HP & tell-tales on dark HDR-tuned glass, **6 themes** defaulting to **`OEM Rockstar`** (`0`), 3 screen positions, frame write-buffer draw guard & 4 `MOD OPTIONS` controls |
-| [`no_crash_slowmo`](examples/no_crash_slowmo/) | 1,279 / 472 B | Automatic (`Settings → MOD OPTIONS`) | **No Crash Slow-Mo v2.0.0:** removes forced vehicle crash, impact, stunt cam, alive-player reaction & streaming-hitch auto slow-mo (`fwTimer` layers `0,3,4,5,6`) with zero-race `MAX_MODE` protection while keeping Bullet Time & Weapon Wheel intact (+ optional `Real-Time Weapon Wheel` toggle) |
+| [`no_crash_slowmo`](examples/no_crash_slowmo/) | 1,407 / 500 B | Automatic (`Settings → MOD OPTIONS`) | **No Crash Slow-Mo v2.1.0:** removes forced vehicle crash, stunt cam, stunt jump & anim/hitch auto slow-mo (`fwTimer` layers `0,5,6`) with zero-race `MAX_MODE` protection while preserving Focus / Special Abilities (`L3`/`L4`), Bullet Time (`L1`) & Weapon Wheel (`L2`, + optional `Real-Time Weapon Wheel` toggle) |
 | [`vice_script_vm`](examples/vice_script_vm/) | 6,286 / 8,480 B | Push `.g6s` scripts or drop in `/data/ML6/scripts/` | **Vice Script VM v1.1.0:** Zero-compiler `.g6s` bytecode script VM supporting 4 concurrent scripts with `WAIT`, hotkeys, entity/weather/clock/wanted actions & fading bottom-center DIN banner ([syntax](examples/scripts/README.md)) |
 | [`mesh_importer`](examples/mesh_importer/) | 7,798 / 4,280 B | `gta6_push.py <IP> mesh <file.g6mesh>` or `/data/ML6/meshes/` | **Experimental (ML6 Mesh):** live PS5 RAGE 9 `.obj → .g6mesh` GPU buffer & bindless `V#` swapper supporting 4 simultaneous donor slots with 6-frame quiesce, deferred GPU frees, and clean stock revert ([guide](examples/meshes/README.md)) |
 
